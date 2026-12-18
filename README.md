@@ -1,62 +1,67 @@
 # parkrun Event Summary
 
-## What is this?
+A browser extension for parkrun participants and Run Directors that adds shareable summaries and volunteer roster tools directly onto parkrun's own pages across all 22 international parkrun sites.
 
-A browser extension that adds shareable summaries to parkrun's own pages. It only ever works on the page you are looking at.
+**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/parkrun-event-summary/nfdbgfodockojbhmenjohphggbokgmaf)**
 
-**Results pages** (latest or any past event):
-- An infographic of the event: age profile, finish times, participants, PBs, first timers, run *and* volunteer milestones, distance and volunteers.
-- **Copy image** or **Download** it, at its dynamic page width or live-previewed and reflowed for social media (square, 4:5 portrait or 9:16 story).
-- **Copy summary**: a paragraph of the numbers for a Facebook or WhatsApp post. **Copy alt text**: a description of the image for accessible posts.
-- **Sections**: hide the parts you don't want. Your choice is remembered.
-- **Find me**: click **Find me** in the compact **My run** bar below the infographic, then click your name in the results table once. Every results page that includes you then gets a personal **My run** card showing your positions, age-group ranking, PB gap, runs to your next milestone, where you finished on the finish-time chart, and a direct link to **My parkrun year**.
+![Event summary infographic](store/01-event-summary.png)
 
-**Event history pages** (`/results/eventhistory/`): a "year in numbers" or all-time card for the event, including its biggest turnout, fastest first finishers, how many events until the next round number, and an optional linear trend line across the chart.
+## What it does
 
-**Your parkrunner page** (`/parkrunner/<id>/all/`): **My parkrun year**. It covers your runs, events, new events, km, fastest time, course PBs, longest weekly streak and milestones, with runs per month.
+Install the extension and visit the parkrun website — the relevant summary or toolbar is added automatically to the page you have open.
 
-**Future roster pages** (`/futureroster/`), for Run Directors:
-- **Print sheet**: one week's roster on a single A4 page, with tick boxes.
-- **Still needed**: the unfilled roles for a chosen week, core roles first, to copy as text or as an image for a volunteers' group.
-- **All weeks**: every published week on one landscape page.
+### Results pages (latest or any past event)
+- **Event infographic**: participants, PBs, first timers, volunteers, combined distance, age profile, finish times (with peak and median callouts), and run *and* volunteer milestones — including junior parkrun 2K wristband milestones on `-juniors/` pages.
+- **Copy image** or **Download** as PNG, at its dynamic page width or live-previewed and reflowed for social media: Square (`1:1`), Portrait (`4:5`), or Story (`9:16`).
+- **Copy summary** (ready-to-post paragraph for Facebook or WhatsApp) and **Copy alt text** (accessible image description).
+- **Sections**: show or hide individual panels; your choices are remembered automatically.
+- **Find me / My run**: click **Find me** in the compact **My run** bar below the infographic, then click your name in the results table once. Every results page that includes you then gets a personal **My run** card showing your positions, age-group rank, PB gap, runs to your next milestone, where you finished on the finish-time chart, and a direct link to **My parkrun year**.
 
-e.g. open the [Portsmouth Lakeside latest results](https://www.parkrun.org.uk/portsmouthlakeside/results/latestresults/) and the infographic appears just under the header.
+For example, open the [Portsmouth Lakeside latest results](https://www.parkrun.org.uk/portsmouthlakeside/results/latestresults/) and the infographic appears at the top of the results page.
+
+### Event history pages (`/results/eventhistory/`)
+A shareable "year in numbers" or all-time card for the event, including attendance over time, an optional linear trend line, biggest turnout, fastest first finishers, and how many events remain until the next milestone event number.
+
+### Your parkrunner page (`/parkrunner/<id>/all/`)
+**My parkrun year**: an annual summary covering runs, events, new events, distance, fastest time, course PBs, longest weekly streak, milestones, and runs per month.
+
+### Future roster pages (`/futureroster/`), for Run Directors
+- **Print sheet**: formats one week's roster onto a single A4 page with check boxes for event day.
+- **Still needed**: lists unfilled roles for a chosen week (core roles first), ready to copy as text or as an image for volunteer appeals.
+- **All weeks**: displays every published week on one landscape page.
+
+## Privacy Policy
+
+- The extension reads only the parkrun page you have open. It never fetches other pages, never contacts any external server, and collects nothing.
+- Summaries and infographics use aggregated counts, times, and percentages. **Images and copied text never contain anyone's name.**
+- Only two categories of data are saved, locally on your device:
+  - display preferences (hidden infographic sections, preferred image size, event history trend line toggle, and printable roster options);
+  - your own parkrunner ID, only if you use **Find me** (**Not me – forget** deletes it immediately).
+- The printable roster shows names on paper — that is the roster parkrun already publishes, formatted for the Run Director's use on event day.
 
 ## Why does it exist?
 
-I was inspired to create it when I saw a really cool infographic at my local parkrun, that was generated using a PowerPoint slide (that I think might have been) created by Steve Tyler (for Rushmoor parkrun) that may in turn have been based on [a design](https://www.facebook.com/greatsalternsparkrun/photos/pb.100080505252730.-2207520000/181070371149452/?type=3) by Ian Gregory (an RD at Great Salterns) - there are many examples on the Rushmoor and Great Salterns Parkrun results pages.  The process of getting the data into Powerpoint is quite cumbersome, so I wanted to see if I could simplify it, thus a chrome extension that builds the whole image in-page automatically (with no hunting-down or typing-in of numbers).
+I built this after seeing a great event infographic at my local parkrun made from a PowerPoint slide (created by Steve Tyler for Rushmoor parkrun, inspired by [a design](https://www.facebook.com/greatsalternsparkrun/photos/pb.100080505252730.-2207520000/181070371149452/?type=3) by Ian Gregory, an RD at Great Salterns). Getting the data into PowerPoint by hand was tedious, so this extension builds the whole summary automatically right on the results page — no hunting down or typing in numbers.
 
-## Will it explode?
+## Contributing & development
 
-No.
+Fork [the repository](https://github.com/ear1grey/parkrun-event-summary) and open a pull request, or report bugs and request features via [GitHub Issues](https://github.com/ear1grey/parkrun-event-summary/issues).
 
-Please note that this _is_ currently **beta release** software - i.e. it may not work perfectly, _yet_.  It was released in Jan 2024 and is actively being developeed.
+```bash
+npm install
+npm test        # unit tests (Vitest + jsdom) using synthetic fixtures; no network access
+npm run lint    # ESLint on src and test
+npm run build   # builds pes.zip and pes.xpi (load unpacked from chrome://extensions)
+```
 
-## Can I help?
+To preview cards locally without touching parkrun.org, serve the repo root (e.g. `python3 -m http.server 8765`) and open `test/harness.html` with a fixture query:
+- `/test/harness.html?fixture=big` — results infographic & Find me
+- `/test/harness.html?fixture=history&path=/testville/results/eventhistory/` — event history
+- `/test/harness.html?fixture=athlete&path=/parkrunner/1/all/` — My parkrun year
+- `/test/harness.html?fixture=futureroster.html&path=/testville/futureroster/` — future roster tools
 
-Quite probably!
+The test setup, results-page helpers, and CI workflow originated from Pete Johns' ([@johnsyweb](https://github.com/johnsyweb)) work in PR #11.
 
-If you code, fork [the repo](https://github.com/ear1grey/parkrun-event-summary), add stuff, send me a pull request.
+## Disclaimer
 
-- `npm test` runs the unit tests (Vitest + jsdom). They use synthetic pages in `test/fixtures/` whose structure is copied from parkrun's markup and whose names are all invented. They never touch the network.
-- `npm run lint` runs ESLint on `src` and `test`.
-- `npm run build` writes `pes.zip` / `pes.xpi`. Load it unpacked from `chrome://extensions`.
-- `test/harness.html` is a local preview that runs the extension's scripts on a synthetic page with the `chrome.*` APIs stubbed. Serve the repo root (for example `python3 -m http.server 8765`) and open `/test/harness.html?fixture=big`, `?fixture=history&path=/testville/results/eventhistory/`, `?fixture=athlete&path=/parkrunner/1/all/` or `?fixture=futureroster.html&path=/testville/futureroster/`.
-
-The test setup, results-page helpers and CI workflow come from Pete Johns' ([@johnsyweb](https://github.com/johnsyweb)) work in PR #11.
-
-If you have an idea, a feature request, or want to report a bug, please [write about it here](https://github.com/ear1grey/parkrun-event-summary/issues).
-
-## Is this an official parkrun tool?
-
-No.  This tool is not affiliated in any way with PARKRUN LIMITED who oversee parkrun events.
-
-
-# Privacy Policy
-
-- The extension reads only the parkrun page you have open. It never fetches other pages, never contacts any server, and collects nothing.
-- Everything it makes is aggregated: counts, times and percentages. **Images and copied text never contain anyone's name.**
-- Two things are remembered, only on your device, in the extension's own storage:
-  - which infographic sections you hid, and your preferred image size;
-  - your own parkrunner ID, but only if you use **Find me**. **Not me – forget** removes it.
-- The printable roster shows names on paper. That is the roster parkrun already publishes, for the Run Director's own use on the day.
+This is an independent community tool and is not affiliated with parkrun Limited. Released under the ISC licence.
