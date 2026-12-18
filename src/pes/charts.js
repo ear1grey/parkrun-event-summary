@@ -1,0 +1,469 @@
+// Chart.js drawing shared by every card. Takes numbers from stats.js only.
+(function (global) {
+  'use strict';
+
+  const PES = global.PES;
+
+  // Decoupled semantic palette: parkrun apricot (#FFA300) is reserved for
+  // brand titles and primary highlights; gender series use distinct hues.
+  const COLOURS = {
+    gender: {
+      male: '#38BDF8',
+      female: '#FB7185',
+      other: '#34D399',
+      unknown: '#94A3B8',
+    },
+    first: {
+      anywhere: '#A78BFA',
+      here: '#4ADE80',
+    },
+    highlight: '#FFA300',
+    bar: '#60A5FA',
+    muted: 'rgba(255, 255, 255, 0.22)',
+  };
+  const GENDERS = ['male', 'female', 'other', 'unknown'];
+  const GENDER_LABELS = { male: 'Male', female: 'Female', other: 'Other', unknown: 'No barcode' };
+  const FONT_FAMILY = '-apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif';
+
+  // Tooltips sit where the pointer is, rather than at the top of the bar.
+  function registerPositioner() {
+    if (!Chart.Tooltip.positioners.followMouse) {
+      Chart.Tooltip.positioners.followMouse = (elements, eventPosition) => ({ x: eventPosition.x, y: eventPosition.y });
+    }
+  }
+
+  const TOOLTIP = {
+    enabled: true,
+    position: 'followMouse',
+    titleFont: { size: 14, family: FONT_FAMILY, weight: 'bold' },
+    bodyFont: { size: 13, family: FONT_FAMILY },
+    padding: 10,
+    backgroundColor: 'rgba(15, 11, 30, 0.96)',
+    borderColor: 'rgba(255, 255, 255, 0.16)',
+    borderWidth: 1,
+    titleColor: '#ffffff',
+    bodyColor: '#e2e8f0',
+    cornerRadius: 8,
+    displayColors: true,
+  };
+
+  function figure(target, id, height, heading) {
+    const fig = document.createElement('figure');
+    fig.id = id;
+    fig.classList.add('histogram');
+    if (heading) {
+      const caption = document.createElement('figcaption');
+      caption.className = 'pes-chart-title';
+      caption.textContent = heading;
+      fig.append(caption);
+    }
+    const canvasWrap = document.createElement('div');
+    canvasWrap.className = 'pes-canvas-wrap';
+    canvasWrap.style.height = `${height}px`;
+    const canvas = document.createElement('canvas');
+    canvasWrap.append(canvas);
+    fig.append(canvasWrap);
+    target.append(fig);
+    return { fig, canvas };
+  }
+
+  // ---- Rounded bar drawing + clean direct annotations ----------------------
+
+  function roundedTopRect(ctx, left, top, right, bottom, radius) {
+    const width = right - left;
+    const height = bottom - top;
+    const r = Math.min(radius, width / 2, height / 2);
+    ctx.beginPath();
+    ctx.moveTo(left + r, top);
+    ctx.lineTo(right - r, top);
+    ctx.quadraticCurveTo(right, top, right, top + r);
+    ctx.lineTo(right, bottom);
+    ctx.lineTo(left, bottom);
+    ctx.lineTo(left, top + r);
+    ctx.quadraticCurveTo(left, top, left + r, top);
+    ctx.closePath();
+  }
+
+  function stackBounds(chart, i) {
+    let top = Infinity;
+    let bottom = -Infinity;
+    let left = null;
+    let right = null;
+    let total = 0;
+    chart.data.datasets.forEach((dataset, d) => {
+      const bar = chart.getDatasetMeta(d).data[i];
+      if (!bar) return;
+      const value = dataset.data[i] ?? 0;
+      if (value > 0) {
+        const { x, y, base, width } = bar;
+        left = left === null ? x - width / 2 : Math.min(left, x - width / 2);
+        right = right === null ? x + width / 2 : Math.max(right, x + width / 2);
+        top = Math.min(top, y, base);
+        bottom = Math.max(bottom, y, base);
+      }
+      total += value;
+    });
+    return { top, bottom, left, right, total, ok: left !== null && Number.isFinite(top) && Number.isFinite(bottom) };
+  }
+
+  function drawText(ctx, value, x, y, { size = 12, color = '#FFFFFF', align = 'center', baseline = 'bottom' } = {}) {
+    ctx.save();
+    ctx.font = `700 ${size}px ${FONT_FAMILY}`;
+    ctx.textAlign = align;
+    ctx.textBaseline = baseline;
+    ctx.fillStyle = color;
+    ctx.fillText(String(value), x, y);
+    ctx.restore();
+  }
+
+  function drawCallout(chart, { index, text, color = COLOURS.highlight }) {
+    if (index < 0) return null;
+    const b = stackBounds(chart, index);
+    if (!b.ok) return null;
+    const { ctx, chartArea } = chart;
+    ctx.save();
+    ctx.font = `700 12px ${FONT_FAMILY}`;
+    const width = ctx.measureText(text).width;
+    const half = width / 2;
+    const centre = (b.left + b.right) / 2;
+    const x = Math.min(Math.max(centre, chartArea.left + half + 2), chartArea.right - half - 2);
+    const y = Math.max(b.top - 7, 15);
+    drawText(ctx, text, x, y, { size: 12, color });
+    ctx.restore();
+    return { left: x - half, right: x + half, top: y - 13, bottom: y + 2 };
+  }
+
+  // Draws a subtle dashed vertical line at the median minute, placing its
+  // pill clear of both chart edges and any peak callout box.
+  function drawMedianLine(chart, { position, text }, calloutBox) {
+    const meta = chart.getDatasetMeta(0);
+    const count = meta.data.length;
+    if (count < 2 || position < 0 || position > count - 1) return;
+
+    const lo = Math.floor(position);
+    const hi = Math.min(count - 1, lo + 1);
+    const frac = position - lo;
+    const x0 = meta.data[lo].x;
+    const x1 = meta.data[hi].x;
+    const x = x0 + (x1 - x0) * frac;
+
+    const { ctx, chartArea } = chart;
+    const lineTop = chartArea.top + 6;
+    ctx.save();
+    ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
+    ctx.lineWidth = 1.25;
+    ctx.setLineDash([4, 3]);
+    ctx.beginPath();
+    ctx.moveTo(x, lineTop);
+    ctx.lineTo(x, chartArea.bottom);
+    ctx.stroke();
+    ctx.restore();
+
+    ctx.save();
+    ctx.font = `700 11px ${FONT_FAMILY}`;
+    const labelW = ctx.measureText(text).width;
+    const pillPadX = 6;
+    const pillW = labelW + pillPadX * 2;
+    const pillH = 17;
+
+    const rightPill = { left: x + 5, right: x + 5 + pillW };
+    const leftPill = { left: x - 5 - pillW, right: x - 5 };
+    const hitsCallout = (box, yTop) => Boolean(
+      calloutBox &&
+      box.right + 6 > calloutBox.left &&
+      box.left - 6 < calloutBox.right &&
+      yTop < calloutBox.bottom + 4 &&
+      yTop + pillH > calloutBox.top - 2,
+    );
+
+    let pillY = lineTop;
+    const rightFits = rightPill.right <= chartArea.right - 2;
+    const leftFits = leftPill.left >= chartArea.left + 2;
+
+    let putLeft = false;
+    if (rightFits && !hitsCallout(rightPill, pillY)) {
+      putLeft = false;
+    } else if (leftFits && !hitsCallout(leftPill, pillY)) {
+      putLeft = true;
+    } else {
+      // Both sides overlap the callout at the top; drop the pill below it.
+      pillY = calloutBox ? Math.min(calloutBox.bottom + 8, chartArea.bottom - pillH - 4) : lineTop + 20;
+      putLeft = !rightFits && leftFits;
+    }
+
+    const pillX = putLeft ? leftPill.left : rightPill.left;
+    ctx.fillStyle = 'rgba(15, 11, 30, 0.88)';
+    ctx.beginPath();
+    ctx.roundRect(pillX, pillY, pillW, pillH, 4);
+    ctx.fill();
+    drawText(ctx, text, pillX + pillPadX, pillY + pillH - 3, {
+      size: 11,
+      color: 'rgba(255, 255, 255, 0.94)',
+      align: 'left',
+      baseline: 'bottom',
+    });
+    ctx.restore();
+  }
+
+  // Draws a crisp linear trend line across the first-to-last bar centres,
+  // backed by a subtle dark halo so it reads clearly across bright bars.
+  function drawTrendLine(chart, trend) {
+    const meta = chart.getDatasetMeta(0);
+    const count = meta.data.length;
+    if (!trend || count < 2) return;
+
+    const { ctx, chartArea, scales } = chart;
+    const yScale = scales.y;
+    const clampY = (v) => Math.min(Math.max(yScale.getPixelForValue(v), chartArea.top + 4), chartArea.bottom - 3);
+
+    const x0 = meta.data[0].x;
+    const y0 = clampY(trend.start);
+    const x1 = meta.data[count - 1].x;
+    const y1 = clampY(trend.end);
+
+    ctx.save();
+    ctx.lineCap = 'round';
+    ctx.strokeStyle = 'rgba(15, 11, 30, 0.74)';
+    ctx.lineWidth = 5.5;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    ctx.strokeStyle = COLOURS.highlight;
+    ctx.lineWidth = 2.5;
+    ctx.beginPath();
+    ctx.moveTo(x0, y0);
+    ctx.lineTo(x1, y1);
+    ctx.stroke();
+
+    for (const [cx, cy] of [[x0, y0], [x1, y1]]) {
+      ctx.beginPath();
+      ctx.arc(cx, cy, 4, 0, Math.PI * 2);
+      ctx.fillStyle = COLOURS.highlight;
+      ctx.fill();
+      ctx.lineWidth = 1.5;
+      ctx.strokeStyle = 'rgba(15, 11, 30, 0.85)';
+      ctx.stroke();
+    }
+    ctx.restore();
+  }
+
+  function stackPlugins(opts) {
+    return [
+      {
+        id: 'pesBars',
+        beforeDatasetsDraw(chart) {
+          const { ctx } = chart;
+          const count = chart.getDatasetMeta(0).data.length;
+          const radius = opts.radius ?? 4;
+          for (let i = 0; i < count; i += 1) {
+            const b = stackBounds(chart, i);
+            if (!b.ok) continue;
+            ctx.save();
+            roundedTopRect(ctx, b.left, b.top, b.right, b.bottom, radius);
+            ctx.clip();
+            chart.data.datasets.forEach((dataset, d) => {
+              const bar = chart.getDatasetMeta(d).data[i];
+              if (bar?.draw && (dataset.data[i] ?? 0) > 0) bar.draw(ctx);
+            });
+            ctx.restore();
+            if (opts.totals && b.total > 0) {
+              const x = chart.getDatasetMeta(0).data[i].x;
+              drawText(ctx, b.total, x, Math.max(b.top - 6, 14), { size: 12, color: '#FFFFFF' });
+            }
+          }
+          if (opts.trend) drawTrendLine(chart, opts.trend);
+          const calloutBox = opts.callout ? drawCallout(chart, opts.callout) : null;
+          if (opts.medianLine) drawMedianLine(chart, opts.medianLine, calloutBox);
+          return false;
+        },
+      },
+    ];
+  }
+
+  PES.charts = {};
+
+  PES.charts.stackedBars = function stackedBars(target, opts) {
+    registerPositioner();
+    const { fig, canvas } = figure(target, opts.id, opts.height ?? 195, opts.heading);
+    if (opts.tile) fig.dataset.tile = opts.tile;
+
+    const topPadding = opts.callout || opts.medianLine ? 28 : opts.totals ? 24 : 8;
+    const tooltip = opts.tooltipCallbacks
+      ? { ...TOOLTIP, callbacks: opts.tooltipCallbacks }
+      : TOOLTIP;
+
+    fig.chart = new Chart(canvas, {
+      type: 'bar',
+      data: { labels: opts.labels, datasets: opts.datasets },
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: topPadding, left: 4, right: 4, bottom: 0 } },
+        plugins: {
+          legend: { display: false },
+          title: { display: false },
+          tooltip,
+          datalabels: { display: false },
+        },
+        scales: {
+          x: {
+            stacked: true,
+            border: { color: 'rgba(255, 255, 255, 0.16)' },
+            ticks: {
+              color: 'rgba(255, 255, 255, 0.78)',
+              maxRotation: 0,
+              minRotation: 0,
+              autoSkip: opts.autoSkip ?? true,
+              font: (ctx) => ({
+                size: typeof opts.tickSize === 'function' ? opts.tickSize(ctx.chart) : (opts.tickSize ?? 12),
+                weight: '600',
+                family: FONT_FAMILY,
+              }),
+              ...(opts.tickCallback ? { callback: opts.tickCallback } : {}),
+            },
+            grid: { display: false },
+          },
+          y: {
+            display: false,
+            stacked: true,
+            beginAtZero: true,
+            grid: { display: false },
+          },
+        },
+      },
+      plugins: stackPlugins(opts),
+    });
+    return fig;
+  };
+
+  // ---- Specific charts ------------------------------------------------------
+
+  // Decade buckets stacked by gender only (PB breakdown lives in the KPI band),
+  // keeping the palette readable with crisp totals above every bar.
+  PES.charts.ageProfile = function ageProfile(target, profile, { height = 195 } = {}) {
+    const datasets = [];
+    for (const gender of GENDERS) {
+      const data = profile.map((b) => (b[gender]?.pb ?? 0) + (b[gender]?.noPB ?? 0));
+      if (data.some((v) => v > 0)) {
+        datasets.push({
+          label: GENDER_LABELS[gender],
+          data,
+          backgroundColor: COLOURS.gender[gender],
+          stack: 'all',
+          barPercentage: 0.74,
+          categoryPercentage: 0.82,
+        });
+      }
+    }
+    return PES.charts.stackedBars(target, {
+      id: 'agegroup-histogram',
+      labels: profile.map((b) => b.label),
+      datasets,
+      height,
+      totals: true,
+      autoSkip: false,
+      tickSize: (chart) => (chart.width < 320 ? 10 : 12),
+      radius: 4,
+    });
+  };
+
+  // Finishers per minute of finish time. Highlights either the reader's own
+  // minute (on the personal card) or the busiest minute (on the event card),
+  // with clean 5-minute x-axis ticks and an optional median reference line.
+  PES.charts.finishTimes = function finishTimes(
+    target,
+    profile,
+    { id = 'finish-times', highlightMinute = null, height = 195, peak = null, median = null, heading = null } = {},
+  ) {
+    const labels = profile.map((b) => String(b.minute));
+    const peakIndex = peak && peak.total > 0 ? profile.findIndex((b) => b.minute === peak.minute) : -1;
+    const isPersonal = highlightMinute !== null;
+    const step = profile.length > 16 ? 5 : profile.length > 8 ? 2 : 1;
+
+    const datasets = [{
+      label: 'Finishers',
+      data: profile.map((b) => b.total),
+      backgroundColor: profile.map((b, i) => {
+        if (isPersonal) return b.minute === highlightMinute ? COLOURS.highlight : COLOURS.muted;
+        return i === peakIndex ? COLOURS.highlight : 'rgba(96, 165, 250, 0.85)';
+      }),
+      stack: 'all',
+      barPercentage: 0.86,
+      categoryPercentage: 0.92,
+    }];
+
+    let callout = null;
+    if (isPersonal) {
+      const meIndex = profile.findIndex((b) => b.minute === highlightMinute);
+      if (meIndex >= 0) callout = { index: meIndex, text: 'Me' };
+    } else if (peakIndex >= 0) {
+      callout = { index: peakIndex, text: `Peak: ${peak.total} at ${peak.minute} ${peak.minute === 1 ? 'min' : 'mins'}` };
+    }
+
+    let medianLine = null;
+    if (!isPersonal && median !== null && profile.length >= 2) {
+      const firstMin = profile[0].minute;
+      const position = (median / 60) - firstMin;
+      medianLine = { position, text: `Median ${PES.formatTime(median)}`, peakIndex };
+    }
+
+    return PES.charts.stackedBars(target, {
+      id,
+      heading,
+      labels,
+      datasets,
+      height,
+      radius: 2,
+      autoSkip: false,
+      tickSize: 11,
+      tickCallback(value) {
+        const min = Number(labels[value]);
+        return min % step === 0 ? `${min}m` : '';
+      },
+      callout,
+      medianLine,
+      tooltipCallbacks: {
+        title: (items) => {
+          const b = profile[items[0]?.dataIndex];
+          return b ? `${b.minute}:00 – ${b.minute}:59` : '';
+        },
+        label: (item) => {
+          const b = profile[item.dataIndex];
+          if (!b) return '';
+          const parts = [
+            b.male && `${b.male} M`,
+            b.female && `${b.female} F`,
+            b.other && `${b.other} Other`,
+            b.unknown && `${b.unknown} No barcode`,
+          ].filter(Boolean);
+          return parts.length && !isPersonal
+            ? `${b.total} finishers (${parts.join(', ')})`
+            : `${b.total} finishers`;
+        },
+      },
+    });
+  };
+
+  // A plain single-series bar chart: event history, months of the year.
+  PES.charts.simpleBars = function simpleBars(
+    target,
+    { id, labels, data, title = null, label = null, height = 220, totals = false, tickSize = 12, colour = COLOURS.bar, trend = null },
+  ) {
+    return PES.charts.stackedBars(target, {
+      id,
+      heading: title,
+      labels,
+      datasets: [{ label: label ?? title ?? 'Count', data, backgroundColor: colour, stack: 'all' }],
+      height,
+      totals,
+      tickSize,
+      radius: 3,
+      trend,
+    });
+  };
+
+  PES.charts.COLOURS = COLOURS;
+})(typeof globalThis !== 'undefined' ? globalThis : self);

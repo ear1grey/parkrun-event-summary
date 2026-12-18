@@ -1,0 +1,4 @@
+src/lib/chart.js
+src/lib/labels.js
+vitest.config.js
+src/lib/html2canvas.min.js

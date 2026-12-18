@@ -1,24 +1,49 @@
 {
   "name": "parkruneventsummary",
-  "version": "1.2.1",
-  "description": "Generate a shareable infographic from parkrun results, and a printable one-page volunteer roster for Run Directors.",
+  "version": "2.0.0",
+  "description": "Shareable infographics for parkrun results, event history and your own year, plus volunteer roster tools. Works only on the page you're viewing; nothing is collected.",
   "main": "script.js",
   "type": "module",
   "scripts": {
-    "test": "echo \"Error: no test specified\" && exit 1",
-    "build": "rm -f pes.zip pes.xpi && zip -9 -r pes.zip manifest.json src -x '*.DS_Store' && cp pes.zip pes.xpi"
+    "test": "vitest run",
+    "test:watch": "vitest",
+    "lint": "eslint src test",
+    "build": "rm -f pes.zip pes.xpi && zip -9 -r pes.zip manifest.json src -x '*.DS_Store' '*.test.js' && cp pes.zip pes.xpi"
   },
   "author": "Rich Boakes <rich@boakes.org>",
   "license": "ISC",
   "devDependencies": {
     "eslint": "^8.54.0",
-    "eslint-config-portsoc": "^1.0.1"
+    "eslint-config-portsoc": "^1.0.1",
+    "jsdom": "^25.0.1",
+    "vitest": "^3.2.7"
   },
   "eslintConfig": {
     "extends": "portsoc",
     "root": true,
     "env": {
       "browser": true
-    }
+    },
+    "globals": {
+      "chrome": "readonly",
+      "Chart": "readonly",
+      "ChartDataLabels": "readonly",
+      "html2canvas": "readonly",
+      "PES": "writable"
+    },
+    "overrides": [
+      {
+        "files": [
+          "test/**/*.js",
+          "vitest.config.js"
+        ],
+        "env": {
+          "node": true
+        },
+        "parserOptions": {
+          "sourceType": "module"
+        }
+      }
+    ]
   }
 }

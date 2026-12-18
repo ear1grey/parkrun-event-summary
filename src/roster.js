@@ -3,8 +3,10 @@
 // that a Run Director can tick off on the day.
 
 const PREFS_KEY = 'pes-roster-prefs';
+const NO_EVENT = /^no event$/i;
 
 const DEFAULT_PREFS = {
+  mode: 'sheet', // 'sheet' = one-week print, 'needed' = still needed, 'grid' = all weeks
   roleStyle: 'full', // 'full' | 'short' | 'initials'
   layout: 'vertical', // 'vertical' = title above names, 'horizontal' = title beside names
   groupRoles: true,
@@ -135,11 +137,48 @@ function scrapeRoster() {
     const heading = row.querySelector('th');
     return {
       role: heading ? heading.textContent.trim() : '',
+      core: Boolean(heading?.classList.contains('corerole')),
       names: [...row.querySelectorAll('td')].map((td) => td.textContent.trim()),
     };
   }).filter((entry) => entry.role);
 
-  return { dates, roles };
+  // A cancelled week reads "No event" in its cells. That is not a volunteer:
+  // mark the date cancelled and leave its slots empty.
+  const cancelled = dates.map((_, i) => roles.some((r) => NO_EVENT.test(r.names[i] ?? '')));
+  for (const r of roles) {
+    r.names = r.names.map((name) => (NO_EVENT.test(name) ? '' : name));
+  }
+
+  return { dates, roles, cancelled };
+}
+
+
+// Unfilled slots for one date, counted per role: core roles first, then the
+// page's own order. Counts only -- never names -- so it is safe to share.
+function stillNeeded(roster, dateIndex) {
+  const byRole = new Map();
+  roster.roles.forEach(({ role, core, names }, order) => {
+    const entry = byRole.get(role) ?? { role, core, order, needed: 0, slots: 0 };
+    entry.slots += 1;
+    if (!names[dateIndex]) entry.needed += 1;
+    entry.core = entry.core || core;
+    byRole.set(role, entry);
+  });
+  return [...byRole.values()]
+    .filter((e) => e.needed > 0)
+    .sort((a, b) => (b.core - a.core) || (a.order - b.order))
+    .map(({ role, core, needed }) => ({ role, core, needed }));
+}
+
+
+function stillNeededText(eventName, date, needed, url) {
+  if (needed.length === 0) return `${eventName} – ${date}\nEvery role is filled. Thank you, everyone!`;
+  const lines = [`${eventName} – ${date}`, 'We still need volunteers for:'];
+  for (const { role, needed: count } of needed) {
+    lines.push(`• ${role}${count > 1 ? ` ×${count}` : ''}`);
+  }
+  lines.push('', `Can you help? ${url}`);
+  return lines.join('\n');
 }
 
 
@@ -418,6 +457,111 @@ function fitToPage(sheet) {
 }
 
 
+// ---- "Still needed": a name-free card to post in a volunteers' group -----------
+
+function buildNeededCard(roster, dateIndex) {
+  const card = PES.createCard('pr-needed');
+  const dateText = roster.dates[dateIndex] ?? '';
+  const needed = roster.cancelled[dateIndex] ? [] : stillNeeded(roster, dateIndex);
+  const totalSlots = needed.reduce((sum, item) => sum + item.needed, 0);
+
+  card.append(PES.ui.banner(getEventName(), {
+    badge: dateText || null,
+    tag: totalSlots ? `${totalSlots} ${totalSlots === 1 ? 'role' : 'roles'} open` : null,
+  }));
+
+  const panel = PES.ui.el('div', 'pr-needed-panel');
+  if (roster.cancelled[dateIndex]) {
+    panel.append(PES.ui.el('p', 'pr-needed-empty', 'No event this week.'));
+    card.append(panel);
+    return { card, needed: [] };
+  }
+
+  if (needed.length === 0) {
+    panel.append(PES.ui.el('p', 'pr-needed-empty', 'Every role is filled. Thank you!'));
+    card.append(panel);
+    return { card, needed };
+  }
+
+  panel.append(PES.ui.el('p', 'pr-needed-lead', 'We still need volunteers for'));
+  const list = document.createElement('ul');
+  list.className = 'pr-needed-list';
+  for (const { role, needed: count, core } of needed) {
+    const li = document.createElement('li');
+    if (core) li.classList.add('pr-needed-core');
+    const name = document.createElement('span');
+    name.textContent = role;
+    const n = document.createElement('strong');
+    n.textContent = count > 1 ? `×${count}` : '×1';
+    li.append(name, n);
+    list.append(li);
+  }
+  panel.append(list, PES.ui.el('p', 'pr-needed-ask', 'Can you help?'));
+  card.append(panel);
+  return { card, needed };
+}
+
+
+function renderNeeded(page, roster, prefs) {
+  const { card, needed } = buildNeededCard(roster, prefs.dateIndex);
+  page.append(card);
+  const url = window.location.href.split(/[?#]/)[0];
+  PES.addShareToolbar(card, {
+    filename: () => `still-needed-${(roster.dates[prefs.dateIndex] ?? '').replace(/\W+/g, '-')}.png`,
+    getText: () => stillNeededText(getEventName(), roster.dates[prefs.dateIndex] ?? '', needed, url),
+  });
+}
+
+
+// ---- All weeks on one landscape page ----------------------------------------------
+
+function renderGrid(page, roster, prefs) {
+  const sheet = document.createElement('div');
+  sheet.id = 'pr-grid';
+
+  const header = document.createElement('header');
+  header.className = 'pr-sheet-header';
+  const heading = document.createElement('h1');
+  heading.textContent = getEventName();
+  header.append(heading);
+
+  const table = document.createElement('table');
+  table.className = 'pr-grid-table';
+  const headRow = document.createElement('tr');
+  headRow.append(document.createElement('th'));
+  roster.dates.forEach((date, i) => {
+    const th = document.createElement('th');
+    th.textContent = roster.cancelled[i] ? `${date} (no event)` : date;
+    headRow.append(th);
+  });
+  const thead = document.createElement('thead');
+  thead.append(headRow);
+
+  const tbody = document.createElement('tbody');
+  for (const { role, core, names } of roster.roles) {
+    const tr = document.createElement('tr');
+    const th = document.createElement('th');
+    th.textContent = displayRole(role, prefs.roleStyle);
+    th.title = role;
+    if (core) th.classList.add('pr-core');
+    tr.append(th);
+    names.forEach((name, i) => {
+      const td = document.createElement('td');
+      if (roster.cancelled[i]) td.classList.add('pr-cancelled');
+      else if (name) {
+        const { forenames, surname } = splitName(name);
+        td.textContent = `${toTitleCase(forenames)} ${toTitleCase(surname)}`.trim();
+      } else td.classList.add('pr-unfilled');
+      tr.append(td);
+    });
+    tbody.append(tr);
+  }
+  table.append(thead, tbody);
+  sheet.append(header, table);
+  page.append(sheet);
+}
+
+
 function createControls(roster, prefs, rerender) {
   const controls = document.createElement('div');
   controls.className = 'pr-controls';
@@ -480,6 +624,12 @@ function createControls(roster, prefs, rerender) {
     return wrap;
   }
 
+  const modeWrap = createSelect('pr-mode-picker', 'Show', 'mode', [
+    ['sheet', 'Print sheet (one week)'],
+    ['needed', 'Still needed (to share)'],
+    ['grid', 'All weeks (landscape)'],
+  ]);
+
   const rolesWrap = createSelect('pr-role-picker', 'Roles', 'roleStyle', [
     ['full', 'Full titles'],
     ['short', 'Short names'],
@@ -501,14 +651,35 @@ function createControls(roster, prefs, rerender) {
   close.textContent = 'Close';
   close.addEventListener('click', closeOverlay);
 
-  controls.append(dateWrap, rolesWrap, layoutWrap, ...options, print, close);
+  // Options that don't apply to the current view are hidden, not removed.
+  const show = (el, modes) => { el.style.display = modes.includes(prefs.mode) ? '' : 'none'; };
+  show(dateWrap, ['sheet', 'needed']);
+  show(rolesWrap, ['sheet', 'grid']);
+  show(layoutWrap, ['sheet']);
+  options.forEach((el) => show(el, ['sheet']));
+  show(print, ['sheet', 'grid']);
+
+  controls.append(modeWrap, dateWrap, rolesWrap, layoutWrap, ...options, print, close);
   return controls;
+}
+
+
+// @page can't be scoped by a class, so the orientation rule is swapped in.
+function setPageOrientation(orientation) {
+  let style = document.querySelector('#pr-page-orientation');
+  if (!style) {
+    style = document.createElement('style');
+    style.id = 'pr-page-orientation';
+    document.head.append(style);
+  }
+  style.textContent = `@media print { @page { size: A4 ${orientation}; margin: 10mm; } }`;
 }
 
 
 function closeOverlay() {
   document.querySelector('#pr-overlay')?.remove();
-  document.body.classList.remove('pr-printing');
+  document.body.classList.remove('pr-printing', 'pr-landscape');
+  document.querySelector('#pr-page-orientation')?.remove();
   document.removeEventListener('keydown', onKeydown);
 }
 
@@ -526,7 +697,8 @@ function openOverlay() {
 
   const prefs = loadPrefs();
   if (typeof prefs.dateIndex !== 'number' || !roster.dates[prefs.dateIndex]) {
-    prefs.dateIndex = 0;
+    // Open on the next week that is actually happening.
+    prefs.dateIndex = Math.max(0, roster.cancelled.findIndex((c) => !c));
   }
 
   const overlay = document.createElement('div');
@@ -535,14 +707,30 @@ function openOverlay() {
   const page = document.createElement('div');
   page.className = 'pr-page';
 
+  let controls = null;
   function rerender() {
+    // Controls are rebuilt so they show only the options for this view.
+    const fresh = createControls(roster, prefs, rerender);
+    if (controls) controls.replaceWith(fresh);
+    else overlay.prepend(fresh);
+    controls = fresh;
+
     page.replaceChildren();
-    const sheet = buildSheet(roster, prefs.dateIndex, prefs);
-    page.append(sheet);
-    fitToPage(sheet);
+    page.className = `pr-page pr-mode-${prefs.mode}`;
+    document.body.classList.toggle('pr-landscape', prefs.mode === 'grid');
+    setPageOrientation(prefs.mode === 'grid' ? 'landscape' : 'portrait');
+    if (prefs.mode === 'needed') {
+      renderNeeded(page, roster, prefs);
+    } else if (prefs.mode === 'grid') {
+      renderGrid(page, roster, prefs);
+    } else {
+      const sheet = buildSheet(roster, prefs.dateIndex, prefs);
+      page.append(sheet);
+      fitToPage(sheet);
+    }
   }
 
-  overlay.append(createControls(roster, prefs, rerender), page);
+  overlay.append(page);
   document.body.append(overlay);
   document.body.classList.add('pr-printing');
   document.addEventListener('keydown', onKeydown);
@@ -563,7 +751,7 @@ function addBanner() {
   banner.id = 'pr-banner';
 
   const text = document.createElement('span');
-  text.textContent = 'Want to format this roster for printing? No problem, ';
+  text.textContent = 'Print this roster, see which roles still need volunteers, or print every week at once: ';
 
   const link = document.createElement('button');
   link.id = 'pr-banner-link';

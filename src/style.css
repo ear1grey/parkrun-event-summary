@@ -1,283 +1,694 @@
-#main #distance p,
-#main #volunteers p {
-    text-align: right;
-    width: 100%;
-}
-#distance,
-#volunteers {
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-end;
-    align-items: center;
-    text-align: right;
-    width: 100%;
-}
-.right-align-icon {
-    text-align: right;
-    justify-content: flex-end !important;
-}
-.right-align-icon .right-icon {
-    margin-left: 1em;
-    vertical-align: middle;
-}
-#main #distance p,
-#main #volunteers p {
-    text-align: right;
-    width: 100%;
-}
-#distance,
-#volunteers {
-    display: flex;
-    flex-direction: row;
-    justify-content: flex-end;
-    align-items: center;
-    text-align: right;
-    width: 100%;
-}
-.right-align-icon {
-    text-align: right;
-    justify-content: flex-end !important;
-}
-.right-align-icon .right-icon {
-    margin-left: 1em;
-    vertical-align: middle;
-}
-#infographic .donut-wrap {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    width: var(--width);
-    margin-bottom: 1.5em;
-}
-#infographic .histogram {
-    width: 100%;
-    max-width: 100%;
-    /* Extra breathing room between the title row and the age profile */
-    margin-top: 3.25em;
-    margin-bottom: 1rem;
-    padding-bottom: 0.5em;
-}
+/* Shared Bento Box design system across all cards (#infographic, #pes-me,
+   #pes-history, #pes-year). Scoped under .pes-card / #infographic so host
+   parkrun styles and wrapper changes (<main> vs #main) never leak in. */
 
-/* Separate the milestones donut from the key sitting above it. */
-#infographic .donut-wrap-dmilestones {
-    margin-top: 1rem;
-}
-
-#infographic .histogram canvas {
-    width: 100% !important;
-    max-width: 100%;
-    display: block;
-    margin: 0 auto;
-    /* height removed to allow Chart.js to control aspect ratio */
-}
 :root {
-    --purple: #2b233d;
-    --purple2: #47173F;
-    --apricot: #ffa300;
-    --aquagreen: #00ceae;
-    --green: #6FC24D;
-    --pink: #F41C22;
-    --grey: #2A3436;
-    --blue: #00ADEF;
-    --blue2: #3E3E78;
-    --areas:
-        "header"
-        "date"
-        "gender"
-        "pb"
-        "firsttime"
-        "dmilestones"
-        "ages"
-        "agegrade"
-        "distance"
-        "volunteers";
-    --columns: 1fr;
-    --rows: auto;
-    --width: 340px;
-
-    --distanceFlex: row;
-} 
-
-.group {
-    display: flex;
-    flex-direction: column;
-    align-items: flex-start;
-    justify-content: space-evenly;
-    align-self: stretch;
-    width: var(--width);
-    height: auto;
+    --pes-bg: #2B234E;
+    --pes-bg-top: #322A5C;
+    --pes-bg-bottom: #261F47;
+    --pes-panel: rgba(16, 12, 34, 0.42);
+    --pes-panel-border: rgba(255, 255, 255, 0.1);
+    --pes-apricot: #FFA300;
+    --pes-ink: #F8FAFC;
+    --pes-muted: rgba(255, 255, 255, 0.66);
+    --pes-font: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-/* The stat columns either side of the milestones donut: let them take up any
-   spare width in the row so their text and icons can grow into it, and keep
-   their text clear of the infographic's edges. */
-#gcharts .group#g1 {
-    flex: 1 1 var(--width);
-    min-width: var(--width);
-    width: auto;
+/* ---- Card Container (shared bento parent) --------------------------------- */
+
+.pes-card {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    justify-content: flex-start;
+    gap: 14px;
+    width: 100%;
+    min-width: 0;
+    padding: 20px 22px;
+    border-radius: 14px;
+    background-color: var(--pes-bg);
+    background-image: linear-gradient(165deg, var(--pes-bg-top) 0%, var(--pes-bg-bottom) 100%);
+    color: var(--pes-ink);
+    font-family: var(--pes-font);
+    font-size: 16px;
+    line-height: 1.35;
+    text-align: left;
     box-sizing: border-box;
-    padding-left: 1em;
-    padding-right: 1em;
+    border: 1px solid rgba(255, 255, 255, 0.08);
 }
 
-#infographic {
+.pes-card *,
+.pes-card *::before,
+.pes-card *::after {
+    box-sizing: border-box;
+}
+
+/* Band 1: Event / Card Banner */
+
+.pes-card .pes-banner {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: space-evenly;
-    border-radius: 0.25em;
-    background: var(--blue2);
-    color: white;
-    min-width: 100%;
-    padding: 1rem;
-}
-
-#infographic h1{
-    color: var(--apricot);
-    margin: 0;
-}
-
-#ghead {
-    width: 100%;
-    display: flex;
-    flex-direction: row;
-    align-items: center;
-    justify-content: space-between;
-    margin-bottom: 1em;
-}
-
-
-#gcharts {
-    width: 100%;
-    display: flex;
-    flex-direction: row;
     flex-wrap: wrap;
-    align-items: flex-start;
-    justify-content: space-evenly;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 16px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
-
-#main .donut {
-    position: relative;
-}
-
-#main figure {
-    width: var(--width);
-}
-
-#main .donut figcaption {
-    position: absolute;
-    top: 0;
-    left: 0;
-    width: var(--width);
-    height: var(--width);
-    color: #000;
+.pes-card .pes-banner-title {
     display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    gap: 0;
-    padding-bottom: var(--keysize);
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
 }
 
-#main .donut figcaption * {
+.pes-card h1 {
     margin: 0;
     padding: 0;
-    color: white;
+    font-size: 25px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: var(--pes-apricot);
 }
 
-#main .donut figcaption h1 {
-    line-height: 0.75em;
+.pes-card .pes-event-num {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    line-height: 1.3;
+    color: var(--pes-apricot);
+    background-color: rgba(255, 163, 0, 0.15);
+    border: 1px solid rgba(255, 163, 0, 0.34);
+    font-variant-numeric: tabular-nums;
 }
 
+.pes-card .pes-banner-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.86);
+    font-variant-numeric: tabular-nums;
+}
 
-#main .info {
+.pes-card .pes-event-tag {
+    display: inline-block;
+    padding: 2px 7px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    line-height: 1.3;
+    letter-spacing: 0.03em;
+    background-color: rgba(255, 255, 255, 0.11);
+    color: rgba(255, 255, 255, 0.92);
+}
+
+/* Shared recessed bento box */
+
+.pes-card .pes-panel {
+    background-color: var(--pes-panel);
+    border: 1px solid var(--pes-panel-border);
+    border-radius: 12px;
+    padding: 14px 16px;
+    min-width: 0;
+}
+
+/* Band 2: Headline KPI Strip */
+
+.pes-card .pes-band-kpi {
     display: flex;
     flex-direction: row;
-    justify-content: flex-start;
-    align-items: center;
-    /* Grow with the available width so these read at a similar weight to the
-       donuts beside them; the icon is sized in em so it scales along too. */
-    font-size: clamp(1.215em, 2.106vw, 2.106em);
-    gap: 0.75em;
-    width: 100%;
-    text-align: left;
+    flex-wrap: nowrap;
+    gap: 12px;
 }
 
-#main .info img {
-    width: 2.6em;
-    flex: none;
-    vertical-align: middle;
-}
-
-
-#main .info p {
-    margin: 0;
-    text-align: left;
-    width: 100%;
-}
-
-#main .info p img {
-    margin-right: 1em;
-}
-
-#infographic .key {
+.pes-card .pes-kpi {
+    flex: 1 1 0;
     display: flex;
+    flex-direction: column;
+    justify-content: flex-start;
+    padding: 13px 14px;
+}
+
+/* Anchor label, value and proportion bar from the top so variable subtext
+   wrapping below the bar (1, 2 or 3 lines) never pushes the bar upward.
+   A 2-line label slot keeps hero values and bars level even when a header
+   wraps (e.g. "PERSONAL BESTS" + percentage) or carries the vest icon. */
+.pes-card .pes-kpi-head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 6px;
+    min-height: 25px;
+}
+
+.pes-card .pes-kpi > .pes-kpi-label {
+    min-height: 25px;
+}
+
+.pes-card .pes-kpi-label {
+    margin: 0;
+    font-size: 10.5px;
+    font-weight: 700;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--pes-muted);
+    line-height: 1.2;
+}
+
+.pes-card .pes-kpi-pct {
+    font-size: 11.5px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pes-card .pes-kpi-value {
+    margin: 4px 0 0;
+    font-size: 30px;
+    font-weight: 800;
+    line-height: 1.1;
+    letter-spacing: -0.02em;
+    color: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pes-card .pes-kpi-value-text {
+    font-size: 20px;
+    line-height: 1.2;
+    letter-spacing: -0.01em;
+    white-space: normal;
+    overflow-wrap: break-word;
+}
+
+.pes-card .pes-kpi-unit {
+    font-size: 16px;
+    font-weight: 700;
+    color: rgba(255, 255, 255, 0.7);
+    margin-left: 3px;
+}
+
+.pes-card .pes-kpi-foot {
+    margin-top: 10px;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+
+.pes-card .pes-prop-bar {
+    display: flex;
+    flex-direction: row;
+    width: 100%;
+    height: 7px;
+    border-radius: 999px;
+    overflow: hidden;
+    background-color: rgba(255, 255, 255, 0.12);
+    gap: 1px;
+}
+
+.pes-card .pes-prop-seg {
+    height: 100%;
+    flex: 0 0 auto;
+}
+
+.pes-card .pes-kpi-sub {
+    margin: 0;
+    display: flex;
+    flex-wrap: wrap;
+    gap: 2px 8px;
+    font-size: 11.5px;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.78);
+    font-variant-numeric: tabular-nums;
+}
+
+.pes-card .pes-kpi-item,
+.pes-card .pes-legend-item {
+    display: inline-flex;
+    align-items: center;
+    white-space: nowrap;
+}
+
+.pes-card .pes-dot {
+    display: inline-block;
+    width: 7px;
+    height: 7px;
+    border-radius: 999px;
+    margin-right: 4px;
+    flex: none;
+}
+
+.pes-card .pes-kpi-icon {
+    width: 16px;
+    height: 18px;
+    flex: none;
+    display: block;
+}
+
+/* Band 3: Distributions / Chart Panel(s) */
+
+.pes-card .pes-band-charts {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.pes-card .pes-panel-chart {
+    flex: 1 1 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.pes-card .pes-panel-age {
+    flex: 43 1 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.pes-card .pes-panel-times {
+    flex: 57 1 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+}
+
+.pes-card .pes-panel-head {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 8px 12px;
+    margin-bottom: 6px;
+}
+
+.pes-card .pes-panel-title {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: #FFFFFF;
+    line-height: 1.25;
+}
+
+.pes-card .pes-panel-sub {
+    margin: 2px 0 0;
+    font-size: 11.5px;
+    color: rgba(255, 255, 255, 0.65);
+    line-height: 1.3;
+    font-variant-numeric: tabular-nums;
+}
+
+.pes-card .pes-inline-legend {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 3px 10px;
+    margin-top: 4px;
+    font-size: 11px;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.pes-card .pes-mini-stats {
+    display: flex;
+    flex-direction: row;
+    gap: 14px;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.pes-card .pes-mini-stat-label {
+    font-size: 10px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.05em;
+    color: rgba(255, 255, 255, 0.56);
+    line-height: 1.2;
+}
+
+.pes-card .pes-mini-stat-value {
+    font-size: 14px;
+    font-weight: 700;
+    color: #FFFFFF;
+    line-height: 1.25;
+    margin-top: 1px;
+    white-space: nowrap;
+}
+
+.pes-card .pes-mini-stat-value.pes-accent,
+.pes-card .pes-kpi-value.pes-accent,
+.pes-card .pes-accent {
+    color: var(--pes-apricot);
+}
+
+.pes-card .pes-positive {
+    color: #4ADE80;
+}
+
+.pes-card .pes-first {
+    color: #A78BFA;
+}
+
+/* Band 4: Community (Milestones + Volunteer Team) */
+
+.pes-card .pes-band-community {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.pes-card .pes-panel-milestones {
+    flex: 58 1 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pes-card .pes-panel-volunteers {
+    flex: 42 1 0;
+    display: flex;
+    flex-direction: column;
+    justify-content: space-between;
+    gap: 12px;
+}
+
+.pes-card .pes-panel-head-inline {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 6px 12px;
+}
+
+.pes-card .pes-head-pair {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+.pes-card .pes-head-total {
+    font-size: 18px;
+    font-weight: 800;
+    line-height: 1.1;
+    color: var(--pes-apricot);
+    font-variant-numeric: tabular-nums;
+}
+
+.pes-card .pes-milestone-rows {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+.pes-card .pes-milestone-chips {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: center;
+    gap: 7px;
+}
+
+.pes-card .pes-chip {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    padding: 4px 6px 4px 10px;
+    border-radius: 999px;
+    font-size: 12px;
+    font-weight: 700;
+    line-height: 1.2;
+    font-variant-numeric: tabular-nums;
+    white-space: nowrap;
+}
+
+.pes-card .pes-chip-sub {
+    font-size: 10px;
+    font-weight: 600;
+    opacity: 0.82;
+}
+
+.pes-card .pes-chip-count {
+    display: inline-block;
+    padding: 1px 6px;
+    border-radius: 999px;
+    font-size: 11px;
+    font-weight: 800;
+    background-color: rgba(0, 0, 0, 0.24);
+}
+
+.pes-card .pes-milestone-note {
+    margin: 0;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.1);
+    font-size: 12px;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.82);
+}
+
+.pes-card .pes-vol-grid {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+
+.pes-card .pes-vol-cell {
+    flex: 1 1 calc(50% - 4px);
+    min-width: 110px;
+    background-color: rgba(255, 255, 255, 0.06);
+    border: 1px solid rgba(255, 255, 255, 0.09);
+    border-radius: 8px;
+    padding: 8px 10px;
+}
+
+.pes-card .pes-vol-val {
+    font-size: 17px;
+    font-weight: 800;
+    line-height: 1.15;
+    color: #FFFFFF;
+    font-variant-numeric: tabular-nums;
+}
+
+.pes-card .pes-vol-lbl {
+    font-size: 11px;
+    line-height: 1.25;
+    color: rgba(255, 255, 255, 0.68);
+    margin-top: 2px;
+}
+
+/* ---- Charts inside any card ----------------------------------------------- */
+
+.pes-card .histogram {
+    width: 100%;
+    max-width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.pes-card .pes-chart-title {
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.78);
+    margin: 0 0 6px;
+    text-align: left;
+}
+
+.pes-card .pes-canvas-wrap {
+    position: relative;
+    width: 100%;
+}
+
+.pes-card .histogram canvas {
+    width: 100% !important;
+    height: 100% !important;
+    display: block;
+}
+
+/* ---- Reflow modes for live preview and social export presets -------------- */
+/* On screen, max-width keeps locked presets centered without causing horizontal
+   scroll on narrow viewports; .pes-export-capturing enforces exact capture width
+   only when a narrow window needs full-width rendering during html2canvas. */
+
+#infographic.pes-export-square,
+#infographic.pes-export-portrait,
+#infographic.pes-export-story {
+    width: 100%;
+    min-width: 0;
+    margin-left: auto;
+    margin-right: auto;
+    padding: 20px;
+    gap: 12px;
+}
+
+#infographic.pes-export-square {
+    max-width: 920px;
+}
+
+#infographic.pes-export-square.pes-export-capturing {
+    width: 920px;
+    min-width: 920px;
+}
+
+#infographic.pes-export-portrait {
+    max-width: 720px;
+}
+
+#infographic.pes-export-portrait.pes-export-capturing {
+    width: 720px;
+    min-width: 720px;
+}
+
+#infographic.pes-export-portrait .pes-band-kpi {
+    flex-wrap: wrap;
+}
+
+#infographic.pes-export-portrait .pes-kpi-participants,
+#infographic.pes-export-portrait .pes-kpi-pb,
+#infographic.pes-export-portrait .pes-kpi-first {
+    flex: 1 1 calc(33.333% - 8px);
+}
+
+#infographic.pes-export-portrait .pes-kpi-volunteers,
+#infographic.pes-export-portrait .pes-kpi-distance {
+    flex: 1 1 calc(50% - 6px);
+}
+
+#infographic.pes-export-portrait .pes-panel-age {
+    flex: 47 1 0;
+}
+
+#infographic.pes-export-portrait .pes-panel-times {
+    flex: 53 1 0;
+}
+
+#infographic.pes-export-story {
+    max-width: 680px;
+}
+
+#infographic.pes-export-story.pes-export-capturing {
+    width: 680px;
+    min-width: 680px;
+}
+
+#infographic.pes-export-story .pes-band-kpi {
+    flex-wrap: wrap;
+}
+
+#infographic.pes-export-story .pes-kpi-participants {
+    flex: 1 1 100%;
+}
+
+#infographic.pes-export-story .pes-kpi-pb,
+#infographic.pes-export-story .pes-kpi-first,
+#infographic.pes-export-story .pes-kpi-volunteers,
+#infographic.pes-export-story .pes-kpi-distance {
+    flex: 1 1 calc(50% - 6px);
+}
+
+#infographic.pes-export-story .pes-band-charts,
+#infographic.pes-export-story .pes-band-community {
+    flex-direction: column;
+}
+
+#infographic.pes-export-story .pes-panel-age,
+#infographic.pes-export-story .pes-panel-times,
+#infographic.pes-export-story .pes-panel-milestones,
+#infographic.pes-export-story .pes-panel-volunteers {
+    flex: 0 0 auto;
+    width: 100%;
+}
+
+/* ---- Responsive narrow viewports ------------------------------------------ */
+
+@media (max-width: 820px) {
+    .pes-card .pes-band-kpi {
+        flex-wrap: wrap;
+    }
+
+    .pes-card .pes-kpi {
+        flex: 1 1 calc(50% - 6px);
+    }
+
+    #infographic .pes-kpi-participants {
+        flex: 1 1 100%;
+    }
+
+    .pes-card .pes-band-charts,
+    .pes-card .pes-band-community {
+        flex-direction: column;
+    }
+
+    .pes-card .pes-panel-age,
+    .pes-card .pes-panel-times,
+    .pes-card .pes-panel-milestones,
+    .pes-card .pes-panel-volunteers {
+        flex: 0 0 auto;
+        width: 100%;
+    }
+}
+
+/* ---- Empty state & collapsed "My run" prompt card ------------------------- */
+
+.pes-card .pes-empty-panel {
+    text-align: center;
+    font-size: 14px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.8);
+    padding: 24px 16px;
+}
+
+.pes-card.pes-me-prompt {
     flex-direction: row;
     flex-wrap: wrap;
-    justify-content: center;
-    margin: 0.5em auto 1em auto;
-}
-
-#infographic .key div {
-    border-radius: 0.25em;
-    padding: 0.5em;
-    margin: 0.25rem;
-    display: flex;
     align-items: center;
-    border: solid thin white;
-    /* White with a black outline keeps every key legible whatever the swatch
-       colour behind it, and consistent across the whole graphic. The stroke is
-       painted behind the fill so it outlines the glyphs instead of thinning
-       them; keep it light or the counters close up at this size. */
-    color: white;
-    font-weight: bold;
-    paint-order: stroke fill;
-    -webkit-text-stroke: 1.5px black;
+    justify-content: space-between;
+    gap: 10px 16px;
+    padding: 12px 18px;
+    margin: 4px 0 14px;
+    border: 1px dashed rgba(255, 163, 0, 0.42);
+    transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-#main #linkToChromeExtension {
-    text-align: center;
-    font-weight: bold;
-    font-size: 90%;
-    margin: 0.2em;
+.pes-card.pes-me-prompt.pes-me-picking {
+    border: 2px solid #FFA300;
+    box-shadow: 0 0 0 3px rgba(255, 163, 0, 0.22);
 }
 
-#main #linkToChromeExtension a {
-    color: var(--blue2);
-    font-weight: bold;
-    text-decoration: underline;
+.pes-me-prompt-copy {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 4px 12px;
+    flex: 1 1 320px;
+    min-width: 0;
 }
 
-#main #distance {
-    flex-direction: var(--distanceFlex);
+.pes-me-prompt-title {
+    font-size: 14px;
+    font-weight: 800;
+    letter-spacing: 0.02em;
+    color: #FFA300;
+    white-space: nowrap;
 }
 
-#copy-infographic {
-    margin-top: 1em;
-    padding: 0.6em 1.5em;
-    font-size: 1.1em;
-    font-weight: bold;
-    color: white;
-    background: var(--purple2);
-    border: solid 2px var(--apricot);
-    border-radius: 0.4em;
+.pes-me-prompt-text {
+    font-size: 13.5px;
+    line-height: 1.35;
+    color: rgba(255, 255, 255, 0.86);
+}
+
+body.pes-picking-me .Results-table-row:hover {
+    outline: 2px solid #FFA300;
+    background-color: rgba(255, 163, 0, 0.12);
     cursor: pointer;
-    transition: background 0.2s;
-}
-
-#copy-infographic:hover {
-    background: var(--apricot);
-    color: var(--purple2);
 }

@@ -259,3 +259,214 @@
         margin: 10mm;
     }
 }
+
+/* ---- "Still needed" card (Bento Box style matching results cards) ------------ */
+
+.pr-page.pr-mode-needed {
+    width: auto;
+    height: auto;
+    min-width: 520px;
+    max-width: 680px;
+    background: none;
+    box-shadow: none;
+}
+
+#pr-needed {
+    display: flex;
+    flex-direction: column;
+    align-items: stretch;
+    gap: 14px;
+    text-align: left;
+    font-size: 16px;
+    line-height: 1.35;
+}
+
+#pr-needed .pes-banner {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    justify-content: space-between;
+    gap: 8px 14px;
+    padding-bottom: 12px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.14);
+}
+
+#pr-needed .pes-banner-title {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: baseline;
+    gap: 10px;
+}
+
+#pr-needed h1 {
+    margin: 0;
+    font-size: 24px;
+    font-weight: 800;
+    line-height: 1.15;
+    letter-spacing: -0.02em;
+    color: #FFA300;
+}
+
+#pr-needed .pes-event-num {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 6px;
+    font-size: 13px;
+    font-weight: 700;
+    color: #FFA300;
+    background-color: rgba(255, 163, 0, 0.15);
+    border: 1px solid rgba(255, 163, 0, 0.34);
+}
+
+#pr-needed .pes-banner-meta {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+}
+
+#pr-needed .pes-event-tag {
+    display: inline-block;
+    padding: 2px 8px;
+    border-radius: 5px;
+    font-size: 11px;
+    font-weight: 700;
+    background-color: rgba(255, 255, 255, 0.11);
+    color: rgba(255, 255, 255, 0.92);
+    font-variant-numeric: tabular-nums;
+}
+
+.pr-needed-panel {
+    background-color: rgba(16, 12, 34, 0.42);
+    border: 1px solid rgba(255, 255, 255, 0.1);
+    border-radius: 12px;
+    padding: 14px 16px;
+}
+
+.pr-needed-lead {
+    margin: 0 0 10px;
+    font-size: 12px;
+    font-weight: 800;
+    text-transform: uppercase;
+    letter-spacing: 0.06em;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+.pr-needed-empty {
+    margin: 12px 0;
+    text-align: center;
+    font-size: 15px;
+    font-weight: 600;
+    color: rgba(255, 255, 255, 0.85);
+}
+
+.pr-needed-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    width: 100%;
+}
+
+.pr-needed-list li {
+    display: flex;
+    justify-content: space-between;
+    align-items: center;
+    gap: 12px;
+    padding: 8px 4px;
+    font-size: 14.5px;
+    border-bottom: 1px solid rgba(255, 255, 255, 0.09);
+}
+
+.pr-needed-list li:last-child {
+    border-bottom: none;
+}
+
+.pr-needed-list li.pr-needed-core span {
+    font-weight: 700;
+    color: #FFFFFF;
+}
+
+.pr-needed-list span {
+    color: rgba(255, 255, 255, 0.86);
+}
+
+.pr-needed-list strong {
+    color: #FFA300;
+    font-size: 14px;
+    font-weight: 800;
+    font-variant-numeric: tabular-nums;
+}
+
+.pr-needed-ask {
+    margin: 12px 0 0;
+    padding-top: 10px;
+    border-top: 1px solid rgba(255, 255, 255, 0.12);
+    font-size: 13px;
+    font-weight: 700;
+    color: #FFA300;
+}
+
+/* ---- All weeks grid (A4 landscape) ----------------------------------------- */
+
+.pr-page.pr-mode-grid {
+    width: 297mm;
+    height: auto;
+    min-height: 210mm;
+}
+
+#pr-grid {
+    padding: 10mm;
+    box-sizing: border-box;
+    font-size: 9pt;
+}
+
+.pr-grid-table {
+    width: 100%;
+    border-collapse: collapse;
+    table-layout: fixed;
+}
+
+.pr-grid-table th,
+.pr-grid-table td {
+    border: solid 1px #bbb;
+    padding: 0.2em 0.35em;
+    text-align: left;
+    vertical-align: top;
+    overflow-wrap: anywhere;
+}
+
+.pr-grid-table thead th {
+    background: var(--pr-purple);
+    color: white;
+}
+
+.pr-grid-table tbody th {
+    color: var(--pr-purple);
+    width: 9em;
+}
+
+.pr-grid-table th.pr-core {
+    font-weight: bold;
+}
+
+.pr-grid-table td.pr-unfilled {
+    background: #fff4dd;
+}
+
+.pr-grid-table td.pr-cancelled {
+    background: repeating-linear-gradient(45deg, #eee, #eee 4px, #fff 4px, #fff 8px);
+}
+
+@media print {
+    body.pr-landscape .pr-page {
+        width: auto;
+    }
+
+    body.pr-landscape #pr-grid {
+        padding: 0;
+    }
+
+    /* Only the toolbar under the "still needed" card; never printed. */
+    #pr-overlay .pes-toolbar {
+        display: none;
+    }
+}

@@ -1,0 +1,106 @@
+// Stats -> words: a copyable summary for a social post, and alt text for the
+// image so shared posts are accessible. Built from counts only; never names.
+(function (global) {
+  'use strict';
+
+  const PES = global.PES;
+  const n = (value) => Number(value ?? 0).toLocaleString('en-GB');
+  const plural = (count, one, many = `${one}s`) => `${n(count)} ${count === 1 ? one : many}`;
+
+  function eventTitle(event) {
+    return [event.name, event.number].filter(Boolean).join(' ');
+  }
+
+  PES.resultsReportText = function resultsReportText(s) {
+    const lines = [`${eventTitle(s.event)}${s.event.date ? ` – ${s.event.date}` : ''}`];
+    lines.push(`${plural(s.participants, 'finisher')} and ${plural(s.volunteers.count, 'volunteer')}.`);
+
+    const highlights = [];
+    if (s.first.total) {
+      highlights.push(`${plural(s.first.total, 'first timer')}${s.first.anywhere ? ` (${n(s.first.anywhere)} at their first ever parkrun)` : ''}`);
+    }
+    if (s.pb.total) highlights.push(plural(s.pb.total, 'new PB'));
+    if (s.milestones.total) highlights.push(plural(s.milestones.total, 'milestone'));
+    if (highlights.length) lines.push(`${highlights.join(', ')}.`);
+
+    if (s.times.fastest !== null) {
+      lines.push(`Times from ${PES.formatTime(s.times.fastest)} to ${PES.formatTime(s.times.slowest)}, with a median of ${PES.formatTime(s.times.median)}.`);
+    }
+    lines.push(`Together we covered ${n(s.distanceKm)} km.`);
+    if (s.volunteers.count) {
+      const extras = [];
+      if (s.volunteers.firstTime) extras.push(`${plural(s.volunteers.firstTime, 'first-time volunteer')}`);
+      if (s.milestones.volunteer) extras.push(`${plural(s.milestones.volunteer, 'volunteer milestone')}`);
+      lines.push(`Thank you to our ${plural(s.volunteers.count, 'volunteer')}${s.volunteers.roles ? ` across ${plural(s.volunteers.roles, 'role')}` : ''}${extras.length ? `, including ${extras.join(' and ')}` : ''}!`);
+    }
+    if (s.milestones.nextWeek) {
+      lines.push(`${plural(s.milestones.nextWeek, 'parkrunner is', 'parkrunners are')} one run away from a milestone – see you next week!`);
+    }
+    return lines.join('\n');
+  };
+
+  PES.resultsAltText = function resultsAltText(s) {
+    const parts = [`Infographic summarising ${eventTitle(s.event)}${s.event.date ? ` on ${s.event.date}` : ''}.`];
+    const g = s.genders;
+    const genderBits = [
+      g.male && `${n(g.male)} male`,
+      g.female && `${n(g.female)} female`,
+      g.other && `${n(g.other)} other`,
+      g.unknown && `${n(g.unknown)} without a barcode`,
+    ].filter(Boolean);
+    parts.push(`${plural(s.participants, 'participant')}${genderBits.length ? ` (${genderBits.join(', ')})` : ''}.`);
+    parts.push(`${n(s.pb.total)} personal bests, ${n(s.first.total)} first timers, ${n(s.milestones.total)} milestones.`);
+    if (s.ageProfile.length) {
+      parts.push(`Age profile: ${s.ageProfile.map((b) => `${b.label} ${n(Object.values(b).filter((v) => typeof v === 'object').reduce((a, v) => a + v.pb + v.noPB, 0))}`).join(', ')}.`);
+    }
+    if (s.times.fastest !== null) {
+      parts.push(`Finish times ${PES.formatTime(s.times.fastest)} to ${PES.formatTime(s.times.slowest)}; busiest minute ${s.times.peak.minute}:00 to ${s.times.peak.minute}:59 with ${n(s.times.peak.total)} finishers.`);
+    }
+    if (s.averageAge !== null) parts.push(`Average age ${s.averageAge}.`);
+    if (s.topAgeGrade !== null) parts.push(`Top age grade ${s.topAgeGrade}%.`);
+    parts.push(`Total distance ${n(s.distanceKm)} km. ${plural(s.volunteers.count, 'volunteer')}.`);
+    return parts.join(' ');
+  };
+
+  PES.personalText = function personalText(p) {
+    const lines = [`My run at ${eventTitle(p.event)}${p.event.date ? ` – ${p.event.date}` : ''}`];
+    if (p.time !== null) lines.push(`Time: ${PES.formatTime(p.time)}`);
+    lines.push(`Position ${n(p.position)} of ${n(p.finishers)}`);
+    if (p.ageGroup && p.ageGroupTotal) lines.push(`${n(p.ageGroupPosition)} of ${n(p.ageGroupTotal)} in ${p.ageGroup}`);
+    if (p.ageGrade) lines.push(`Age grade ${p.ageGrade}%`);
+    if (p.pb?.kind === 'new') lines.push('New PB!');
+    if (p.pb?.kind === 'first') lines.push('First time here!');
+    if (p.pb?.kind === 'gap' && p.pb.seconds > 0) lines.push(`${PES.formatTime(p.pb.seconds)} off my PB of ${PES.formatTime(p.pb.pbTime)}`);
+    if (p.runsToNext) lines.push(`${plural(p.runsToNext, 'run')} to my ${p.nextMilestone} milestone`);
+    return lines.join('\n');
+  };
+
+  PES.historyText = function historyText(h) {
+    const scope = h.year ? `in ${h.year}` : 'so far';
+    const lines = [`${h.name} ${scope}`];
+    lines.push(`${plural(h.events, 'event')}, ${plural(h.finishes, 'finish', 'finishes')} and ${plural(h.volunteerSlots, 'volunteer slot')}.`);
+    lines.push(`On average ${n(h.averageFinishers)} finishers and ${n(h.averageVolunteers)} volunteers each week.`);
+    if (h.biggest) lines.push(`Biggest turnout: ${n(h.biggest.finishers)} at event #${h.biggest.number}.`);
+    if (h.nextRound) lines.push(`${plural(h.nextRound.eventsAway, 'event')} to go until #${h.nextRound.number}!`);
+    return lines.join('\n');
+  };
+
+  PES.historyAltText = function historyAltText(h) {
+    const scope = h.year ? `in ${h.year}` : 'across its history';
+    return `Infographic summarising ${h.name} ${scope}: ${plural(h.events, 'event')}, ${plural(h.finishes, 'finish', 'finishes')}, ${plural(h.volunteerSlots, 'volunteer slot')}, an average of ${n(h.averageFinishers)} finishers per event${h.biggest ? `, and a biggest turnout of ${n(h.biggest.finishers)} at event #${h.biggest.number}` : ''}. A bar chart shows finishers at each event.`;
+  };
+
+  PES.yearText = function yearText(y) {
+    const lines = [`My parkrun ${y.year}`];
+    lines.push(`${plural(y.runs, 'parkrun')} at ${plural(y.events, 'event')}${y.newEvents ? ` (${n(y.newEvents)} new to me)` : ''} – ${n(y.km)} km.`);
+    if (y.fastest) lines.push(`Fastest: ${PES.formatTime(y.fastest.time)} at ${y.fastest.event}.`);
+    if (y.coursePBs) lines.push(`${plural(y.coursePBs, 'course PB')}.`);
+    if (y.longestStreak > 1) lines.push(`Longest streak: ${n(y.longestStreak)} weeks in a row.`);
+    if (y.milestones.length) lines.push(`Milestones: ${y.milestones.join(', ')}.`);
+    return lines.join('\n');
+  };
+
+  PES.yearAltText = function yearAltText(y) {
+    return `A year-in-review card for a parkrunner's ${y.year}: ${plural(y.runs, 'parkrun')} at ${plural(y.events, 'event')}, ${n(y.km)} km${y.fastest ? `, fastest time ${PES.formatTime(y.fastest.time)}` : ''}, longest streak ${n(y.longestStreak)} weeks. A bar chart shows runs per month: ${y.months.map((c, i) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i]} ${c}`).join(', ')}.`;
+  };
+})(typeof globalThis !== 'undefined' ? globalThis : self);

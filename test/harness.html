@@ -1,0 +1,98 @@
+<!DOCTYPE html>
+<!-- Local preview only (not shipped). Serve the repo root, then open e.g.
+     /test/harness.html?fixture=big&path=/testville/results/2026-12-12/
+     It loads a synthetic page, stubs the chrome.* APIs and runs the extension's
+     scripts in manifest order. No parkrun page is fetched. -->
+<html><head><meta charset="utf-8"><title>harness</title></head><body>
+<script type="module">
+const q = new URLSearchParams(location.search);
+const fixture = q.get('fixture') ?? 'results-en.html';
+const path = q.get('path') ?? '/testville/results/2026-12-12/';
+
+// A plausible ~300-finisher results page with invented names.
+function bigResults() {
+  const rnd = (() => { let s = 7; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const groups = ['JM10', 'JW11-14', 'JM15-17', 'SM20-24', 'SW25-29', 'SM30-34', 'VW35-39', 'VM40-44', 'VW45-49', 'VM50-54', 'VW55-59', 'VM60-64', 'VW65-69', 'VM70-74'];
+  let rows = '';
+  let t = 16 * 60 + 40;
+  for (let i = 1; i <= 300; i += 1) {
+    t += Math.max(1, Math.round(rnd() * 14 * (1 + Math.sin(i / 60))));
+    const unknown = rnd() < 0.01;
+    const g = rnd() < 0.55 ? 'M' : 'W';
+    const runs = [1, 2, 9, 10, 24, 25, 49, 50, 99, 100, 150, 249, 250][Math.floor(rnd() * 13)];
+    const ach = rnd() < 0.12 ? 'first' : rnd() < 0.15 ? 'pb' : '';
+    const m = String(Math.floor(t / 60)); const s = String(t % 60).padStart(2, '0');
+    const detail = ach === 'first' ? '<span class="Results-table--green">First Timer!</span>' : ach === 'pb' ? '<span class="Results-table--red">New PB!</span>' : `<span class="Results-table--normal">PB</span> ${Math.max(15, Number(m) - 1)}:${s}`;
+    rows += unknown
+      ? `<tr class="Results-table-row" data-name="" data-position="${i}"><td class="Results-table-td--name">Unknown</td><td class="Results-table-td Results-table-td--time"><div class="compact">${m}:${s}</div></td></tr>`
+      : `<tr class="Results-table-row" data-name="Runner N${i}" data-agegroup="${groups[Math.floor(rnd() * groups.length)]}" data-gender="${g === 'M' ? 'Male' : 'Female'}" data-position="${i}" data-runs="${ach === 'first' && rnd() < 0.5 ? 1 : runs}" data-vols="${Math.floor(rnd() * 30)}" data-agegrade="${(45 + rnd() * 40).toFixed(2)}%" data-achievement="${ach === 'first' ? 'First Timer!' : ach === 'pb' ? 'New PB!' : ''}"><td class="Results-table-td Results-table-td--name"><div class="compact"><a href="/testville/parkrunner/${5000 + i}">Runner N${i}</a></div><div class="detailed"><span class="Results-table--${g}">x</span></div></td><td class="Results-table-td Results-table-td--time"><div class="compact">${m}:${s}</div><div class="detailed">${detail}</div></td></tr>`;
+  }
+  let vols = '';
+  const roles = ['Run Director', 'Timekeeper', 'Marshal', 'Marshal', 'Barcode Scanning', 'Finish Tokens', 'Tail Walker', 'Pre-event Setup', 'Funnel Manager', 'First Timers Welcome'];
+  for (let i = 0; i < 30; i += 1) vols += `<tr class="Volunteers-table-row" data-name="${i < 5 ? `Runner N${i * 7 + 1}` : `Helper V${i}`}" data-role="${roles[i % roles.length]}," data-volunteercredits="${[1, 3, 25, 12, 100, 40][i % 6]}"><td>v</td></tr>`;
+  return `<html><head><title>results | Testville parkrun</title></head><body><div id="main"><div class="Results-header"><h1>Testville parkrun</h1><h3><span class="format-date">12/12/2026</span><span> | </span><span>#475</span></h3></div><table class="Results-table"><tbody>${rows}</tbody></table><table class="Volunteers-table"><tbody>${vols}</tbody></table></div></body></html>`;
+}
+
+function bigHistory() {
+  let rows = '';
+  const start = Date.UTC(2023, 0, 7);
+  for (let i = 1; i <= 205; i += 1) {
+    const d = new Date(start + (i - 1) * 7 * 86400000).toISOString().slice(0, 10);
+    const f = Math.round(180 + i * 0.6 + 60 * Math.sin(i / 8) + (i % 52 === 0 ? 150 : 0));
+    rows = `<tr data-parkrun="${i}" data-date="${d}" data-finishers="${f}" data-volunteers="${20 + (i % 15)}" data-maletime="${1600 + (i % 90)}" data-femaletime="${1900 + (i % 70)}"><td>${i}</td></tr>` + rows;
+  }
+  return `<html><head><title>results | Testville parkrun</title></head><body><div id="main"><div class="Results-header"><h1>Testville parkrun Event History</h1></div><table><tbody>${rows}</tbody></table></div></body></html>`;
+}
+
+function bigAthlete() {
+  let rows = '';
+  const events = ['Testville', 'Otherplace', 'Lakeside', 'Hilltop'];
+  let d = Date.UTC(2023, 0, 7);
+  for (let i = 0; i < 140; i += 1) {
+    d += 7 * 86400000 * (i % 9 === 0 ? 3 : 1);
+    const date = new Date(d);
+    const ev = events[i % 7 === 0 ? (i % 4) : 0];
+    const t = 1180 - i + (i * 37) % 120;
+    rows = `<tr><td><a href="https://www.parkrun.org.uk/${ev.toLowerCase()}/results/">${ev}</a></td><td><a href="#"><span class="format-date">${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${date.getUTCFullYear()}</span></a></td><td><a href="https://www.parkrun.org.uk/${ev.toLowerCase()}/results/${i}/">${i}</a></td><td>${i % 20 + 1}</td><td>${Math.floor(t / 60)}:${String(t % 60).padStart(2, '0')}</td><td>${(60 + (i % 15)).toFixed(2)}%</td><td></td></tr>` + rows;
+  }
+  return `<html><head><title>results | parkrun UK</title></head><body><div id="main"><h2>Runner (A1)</h2><table><caption>Summary</caption><thead><tr><th></th><th>Fastest</th></tr></thead><tbody><tr><td>Time</td><td>16:00</td></tr></tbody></table><table><caption>All Results</caption><thead><tr><th>Event</th><th>Run Date</th><th>Run Number</th><th>Pos</th><th>Time</th><th>Age Grade</th><th>PB?</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>`;
+}
+
+const sources = { big: bigResults, history: bigHistory, athlete: bigAthlete };
+const html = sources[fixture] ? sources[fixture]() : await (await fetch(`/test/fixtures/${fixture}`)).text();
+const parsed = new DOMParser().parseFromString(html, 'text/html');
+document.title = parsed.title;
+document.body.innerHTML = parsed.body.innerHTML;
+document.body.style.maxWidth = '1000px';
+document.body.style.margin = '0 auto';
+document.body.style.fontFamily = 'Montserrat, Helvetica, sans-serif';
+
+const store = {};
+window.chrome = {
+  runtime: { getURL: (p) => `/${p}` },
+  storage: { local: {
+    get: async (k) => ({ [k]: store[k] }),
+    set: async (o) => Object.assign(store, o),
+    remove: async (k) => { delete store[k]; },
+  } },
+};
+
+const manifest = await (await fetch('/manifest.json')).json();
+const entry = path.includes('futureroster') ? manifest.content_scripts[1] : manifest.content_scripts[0];
+history.replaceState(null, '', path + location.search);
+for (const css of entry.css) {
+  const link = document.createElement('link');
+  link.rel = 'stylesheet';
+  link.href = `/${css}`;
+  document.head.append(link);
+}
+for (const src of entry.js) {
+  await new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `/${src}`;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.head.append(s);
+  });
+}
+</script></body></html>

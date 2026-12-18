@@ -1,8 +1,8 @@
 {
   "manifest_version": 3,
   "name": "parkrun Event Summary",
-  "version": "1.2.1",
-  "description": "Generate a shareable infographic from parkrun results, and a printable one-page volunteer roster for Run Directors.",
+  "version": "2.0.0",
+  "description": "Shareable infographics for parkrun results, event history and your own year, plus volunteer roster tools. Works only on the page you're viewing; nothing is collected.",
   "icons": {
     "16": "src/i/logo16.png",
     "48": "src/i/logo48.png",
@@ -32,13 +32,51 @@
         "*://*.parkrun.ru/*/results/*",
         "*://*.parkrun.se/*/results/*",
         "*://*.parkrun.sg/*/results/*",
-        "*://*.parkrun.us/*/results/*"
+        "*://*.parkrun.us/*/results/*",
+        "*://*.parkrun.ca/parkrunner/*/all/*",
+        "*://*.parkrun.co.at/parkrunner/*/all/*",
+        "*://*.parkrun.co.nl/parkrunner/*/all/*",
+        "*://*.parkrun.co.nz/parkrunner/*/all/*",
+        "*://*.parkrun.co.za/parkrunner/*/all/*",
+        "*://*.parkrun.com.au/parkrunner/*/all/*",
+        "*://*.parkrun.com.de/parkrunner/*/all/*",
+        "*://*.parkrun.dk/parkrunner/*/all/*",
+        "*://*.parkrun.fi/parkrunner/*/all/*",
+        "*://*.parkrun.fr/parkrunner/*/all/*",
+        "*://*.parkrun.ie/parkrunner/*/all/*",
+        "*://*.parkrun.it/parkrunner/*/all/*",
+        "*://*.parkrun.jp/parkrunner/*/all/*",
+        "*://*.parkrun.lt/parkrunner/*/all/*",
+        "*://*.parkrun.my/parkrunner/*/all/*",
+        "*://*.parkrun.no/parkrunner/*/all/*",
+        "*://*.parkrun.org.uk/parkrunner/*/all/*",
+        "*://*.parkrun.pl/parkrunner/*/all/*",
+        "*://*.parkrun.ru/parkrunner/*/all/*",
+        "*://*.parkrun.se/parkrunner/*/all/*",
+        "*://*.parkrun.sg/parkrunner/*/all/*",
+        "*://*.parkrun.us/parkrunner/*/all/*"
       ],
-    
-     "js": ["src/lib/chart.js", "src/lib/labels.js", "src/lib/html2canvas.min.js", "src/script.js"],
+      "js": [
+        "src/lib/chart.js",
+        "src/lib/labels.js",
+        "src/lib/html2canvas.min.js",
+        "src/lib/results-page.js",
+        "src/pes/core.js",
+        "src/pes/extract.js",
+        "src/pes/stats.js",
+        "src/pes/text.js",
+        "src/pes/charts.js",
+        "src/pes/share.js",
+        "src/history.js",
+        "src/athlete.js",
+        "src/script.js"
+      ],
       "run_at": "document_end",
-      "css" : ["src/style.css"]
-     },
+      "css": [
+        "src/pes/pes.css",
+        "src/style.css"
+      ]
+    },
     {
       "matches": [
         "*://*.parkrun.ca/*/futureroster/*",
@@ -64,16 +102,52 @@
         "*://*.parkrun.sg/*/futureroster/*",
         "*://*.parkrun.us/*/futureroster/*"
       ],
-      "js": ["src/roster.js"],
+      "js": [
+        "src/lib/html2canvas.min.js",
+        "src/pes/core.js",
+        "src/pes/share.js",
+        "src/roster.js"
+      ],
       "run_at": "document_end",
-      "css": ["src/roster.css"]
+      "css": [
+        "src/pes/pes.css",
+        "src/roster.css"
+      ]
     }
   ],
-  "permissions": ["clipboardWrite"],
+  "permissions": [
+    "clipboardWrite",
+    "storage"
+  ],
   "web_accessible_resources": [
     {
-      "resources": ["src/i/*.svg"],
-      "matches": ["*://*/*"]
+      "resources": [
+        "src/i/*.svg"
+      ],
+      "matches": [
+        "*://*.parkrun.ca/*",
+        "*://*.parkrun.co.at/*",
+        "*://*.parkrun.co.nl/*",
+        "*://*.parkrun.co.nz/*",
+        "*://*.parkrun.co.za/*",
+        "*://*.parkrun.com.au/*",
+        "*://*.parkrun.com.de/*",
+        "*://*.parkrun.dk/*",
+        "*://*.parkrun.fi/*",
+        "*://*.parkrun.fr/*",
+        "*://*.parkrun.ie/*",
+        "*://*.parkrun.it/*",
+        "*://*.parkrun.jp/*",
+        "*://*.parkrun.lt/*",
+        "*://*.parkrun.my/*",
+        "*://*.parkrun.no/*",
+        "*://*.parkrun.org.uk/*",
+        "*://*.parkrun.pl/*",
+        "*://*.parkrun.ru/*",
+        "*://*.parkrun.se/*",
+        "*://*.parkrun.sg/*",
+        "*://*.parkrun.us/*"
+      ]
     }
   ]
 }
