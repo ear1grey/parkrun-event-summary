@@ -1,6 +1,6 @@
 {
   "name": "parkruneventsummary",
-  "version": "2.0.0",
+  "version": "2.0.1",
   "description": "Shareable summaries for parkrun results, event history & your year, plus volunteer roster tools. Local only; nothing collected.",
   "main": "script.js",
   "type": "module",
