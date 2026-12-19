@@ -30,13 +30,31 @@ A shareable "year in numbers" or all-time card for the event, including attendan
 - **Still needed**: lists unfilled roles for a chosen week (core roles first), ready to copy as text or as an image for volunteer appeals.
 - **All weeks**: displays every published week on one landscape page.
 
+### Your club at a parkrun (`/<event>/groups/<club number>/`)
+**[Club] at [parkrun]**: parkrun's page for a club at one event lists every member who has ever run there, with their parkruns there and in total. The card summarises it, all time: members, parkruns here, what share of their parkruns that is, regulars (at least half their parkruns here), a chart of how often members come, and milestone clubs by each member's total. Never names.
+
+### Club reports (`parkrun.com/results/consolidatedclub/`), opt-in
+**Where we ran**: parkrun's weekly consolidated club report lists every member of a club who ran that Saturday, parkrun by parkrun. The card turns it into a shareable summary: members who ran, how many parkruns, members at each parkrun (your home parkrun highlighted), median and fastest times, and first finishers. Never names.
+
+These reports are on parkrun.com rather than a country site, so this is off until you switch it on in the extension's settings and your browser asks you to allow it.
+
+### Settings and toolbar button
+Click the extension's toolbar button (or open its options) to:
+- set your **home parkrun** (paste its address, or use the parkrun page you're on) and get quick links to its latest results, event history and future roster;
+- open **My parkrun year** once you've used **Find me**;
+- link to your **club's weekly report** (picked up from your results row by Find me, or paste your club's link), and switch on **Where we ran**;
+- see everything the extension has stored, and **forget everything** in one click.
+
 ## Privacy Policy
 
 - The extension reads only the parkrun page you have open. It never fetches other pages, never contacts any external server, and collects nothing.
 - Summaries and infographics use aggregated counts, times, and percentages. **Images and copied text never contain anyone's name.**
-- Only two categories of data are saved, locally on your device:
+- Only these are saved, locally on your device:
   - display preferences (hidden infographic sections, preferred image size, event history trend line toggle, and printable roster options);
-  - your own parkrunner ID, only if you use **Find me** (**Not me – forget** deletes it immediately).
+  - your own parkrunner ID and your club's name and number, only if you use **Find me** (**Not me – forget** deletes both);
+  - your home parkrun's address and name, and your club, only if you set them in settings.
+- Settings shows all of this and has a **Forget everything** button.
+- Reading parkrun.com club reports is an optional permission, off until you switch it on; you can switch it off again in settings or in your browser's extension settings.
 - The printable roster shows names on paper — that is the roster parkrun already publishes, formatted for the Run Director's use on event day.
 
 ## Why does it exist?
@@ -58,6 +76,9 @@ To preview cards locally without touching parkrun.org, serve the repo root (e.g.
 - `/test/harness.html?fixture=big` — results infographic & Find me
 - `/test/harness.html?fixture=history&path=/testville/results/eventhistory/` — event history
 - `/test/harness.html?fixture=athlete&path=/parkrunner/1/all/` — My parkrun year
+- `/test/harness.html?fixture=consolidatedclub.html&path=/results/consolidatedclub/` — Where we ran (club report)
+- `/test/harness.html?fixture=groups.html&path=/testville/groups/1234/` — club at a parkrun
+- `/test/settings-harness.html` (add `?popup` for the toolbar popup) — settings page, with the `chrome.*` APIs stubbed
 - `/test/harness.html?fixture=futureroster.html&path=/testville/futureroster/` — future roster tools
 
 The test setup, results-page helpers, and CI workflow originated from Pete Johns' ([@johnsyweb](https://github.com/johnsyweb)) work in PR #11.

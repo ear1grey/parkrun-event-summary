@@ -1,0 +1,58 @@
+<!DOCTYPE html>
+<!-- Local preview only (not shipped). Serve the repo root, then open
+     /test/settings-harness.html          (settings page, as opened in a tab)
+     /test/settings-harness.html?popup    (toolbar popup, on a parkrun results tab)
+     Stubs the chrome.* APIs the settings page uses; nothing is fetched from parkrun. -->
+<html><head><meta charset="utf-8"><title>settings harness</title></head><body>
+<script type="module">
+const popup = new URLSearchParams(location.search).has('popup');
+const store = {};
+const listeners = [];
+let granted = false;
+const changed = () => listeners.forEach((fn) => fn());
+
+window.chrome = {
+  runtime: {
+    getManifest: () => ({ version: 'harness' }),
+    openOptionsPage: () => console.log('openOptionsPage'),
+  },
+  tabs: {
+    getCurrent: async () => (popup ? undefined : { id: 1 }),
+    query: async () => [{ url: 'https://www.parkrun.org.uk/testville/results/latestresults/', title: 'results | Testville parkrun' }],
+  },
+  permissions: {
+    contains: async () => granted,
+    request: async () => { granted = true; return true; },
+    remove: async () => { granted = false; return true; },
+  },
+  storage: {
+    onChanged: { addListener: (fn) => listeners.push(fn) },
+    local: {
+      get: async (k) => (k === null ? { ...store } : { [k]: store[k] }),
+      set: async (o) => { Object.assign(store, o); changed(); },
+      remove: async (k) => { delete store[k]; changed(); },
+      clear: async () => { for (const k of Object.keys(store)) delete store[k]; changed(); },
+    },
+  },
+};
+window.harnessStore = store;
+
+const html = await (await fetch('/src/settings/settings.html', { cache: 'no-store' })).text();
+const doc = new DOMParser().parseFromString(html, 'text/html');
+document.title = doc.title;
+const css = document.createElement('link');
+css.rel = 'stylesheet';
+css.href = `/src/settings/settings.css?t=${Date.now()}`;
+document.head.append(css);
+for (const s of doc.body.querySelectorAll('script')) s.remove();
+document.body.innerHTML = doc.body.innerHTML.replaceAll('../i/', '/src/i/');
+for (const src of ['/src/pes/core.js', '/src/settings/settings.js']) {
+  await new Promise((resolve, reject) => {
+    const s = document.createElement('script');
+    s.src = `${src}?t=${Date.now()}`;
+    s.onload = resolve;
+    s.onerror = reject;
+    document.body.append(s);
+  });
+}
+</script></body></html>

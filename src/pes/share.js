@@ -102,6 +102,23 @@
     });
   }
 
+  // html2canvas measures each font's baseline with a hidden probe <div> that it
+  // appends to the *live* page's <body>, so the probe inherits the host page's
+  // line-height. parkrun.com sets body { line-height: 26px }, which skews the
+  // baseline and draws every line of text low, clipped by its own box. While a
+  // capture runs, give that probe (and only it) a normal line-height; changing
+  // the body itself would visibly reflow the host page.
+  async function captureWithNeutralMetrics(element) {
+    const fix = document.createElement('style');
+    fix.textContent = 'body > div[style*="visibility: hidden"][style*="white-space: nowrap"] { line-height: normal !important; }';
+    document.head.append(fix);
+    try {
+      return await captureElement(element);
+    } finally {
+      fix.remove();
+    }
+  }
+
   // Social-media friendly sizes. "Dynamic" fills the host page width; picking a
   // fixed preset immediately previews that reflowed layout on cards that opt in
   // (data-reflow="true") and locks it in until switched back to Dynamic.
@@ -158,7 +175,7 @@
         resizeCharts(card);
         await nextFrames();
       }
-      canvas = await captureElement(card);
+      canvas = await captureWithNeutralMetrics(card);
     } finally {
       if (needsTempReflow) {
         card.classList.remove(...REFLOW_CLASSES, 'pes-export-capturing');
@@ -401,11 +418,54 @@
     return panel;
   }
 
+  // Parkrun club shirt / wristband colours with WCAG-checked foreground ink
+  // (no black text-stroke needed).
+  const RUN_CLUBS = {
+    10: { label: '10', sub: 'U18', bg: '#0E7C7B', fg: '#FFFFFF' },
+    25: { label: '25', bg: '#5B3FA6', fg: '#FFFFFF' },
+    50: { label: '50', bg: '#DC2626', fg: '#FFFFFF' },
+    100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
+    250: { label: '250', bg: '#169C6F', fg: '#FFFFFF' },
+    500: { label: '500', bg: '#2563EB', fg: '#FFFFFF' },
+    1000: { label: '1K', bg: '#EAB308', fg: '#18181B' },
+  };
+
+  const JUNIOR_CLUBS = {
+    11: { label: 'Half', sub: '11', bg: '#F9C846', fg: '#18181B' },
+    21: { label: 'Marathon', sub: '21', bg: '#F97B22', fg: '#18181B' },
+    50: { label: 'Ultra', sub: '50', bg: '#9333EA', fg: '#FFFFFF' },
+    100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
+    250: { label: '250', bg: '#169C6F', fg: '#FFFFFF' },
+  };
+
+  const VOLUNTEER_CLUBS = {
+    25: { label: 'V25', bg: '#7E22CE', fg: '#FFFFFF' },
+    50: { label: 'V50', bg: '#BE185D', fg: '#FFFFFF' },
+    100: { label: 'V100', bg: '#0F766E', fg: '#FFFFFF' },
+    250: { label: 'V250', bg: '#1D4ED8', fg: '#FFFFFF' },
+    500: { label: 'V500', bg: '#92400E', fg: '#FFFFFF' },
+    1000: { label: 'V1K', bg: '#EAB308', fg: '#18181B' },
+  };
+  PES.CLUB_STYLES = { run: RUN_CLUBS, junior: JUNIOR_CLUBS, volunteer: VOLUNTEER_CLUBS };
+
+  // A milestone club "shirt" pill with a count, e.g. [100 ×53].
+  function uiMilestoneChip(meta, count) {
+    const chip = uiEl('span', 'pes-chip');
+    chip.style.backgroundColor = meta.bg;
+    chip.style.color = meta.fg;
+    if (meta.border) chip.style.border = `1px solid ${meta.border}`;
+    const lbl = uiEl('span', 'pes-chip-label', meta.label);
+    if (meta.sub) lbl.append(' ', uiEl('span', 'pes-chip-sub', meta.sub));
+    chip.append(lbl, uiEl('span', 'pes-chip-count', `×${Number(count).toLocaleString('en-GB')}`));
+    return chip;
+  }
+
   PES.ui = {
     el: uiEl,
     banner: uiBanner,
     kpiTile: uiKpiTile,
     miniStat: uiMiniStat,
     chartPanel: uiChartPanel,
+    milestoneChip: uiMilestoneChip,
   };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

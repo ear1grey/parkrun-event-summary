@@ -44,7 +44,23 @@
     }));
   }
 
-  // Finishers per minute of finish time, split by gender.
+  // Fastest, median and slowest times, plus the per-minute profile and its
+  // busiest minute. Shared by the results card and the club card.
+  PES.timesSummary = function timesSummary(finishers) {
+    const times = finishers.map((f) => f.time).filter((t) => t !== null);
+    const profile = finishTimeProfile(finishers);
+    const peak = profile.reduce((best, b) => (b.total > (best?.total ?? -1) ? b : best), null);
+    return {
+      fastest: times.length ? Math.min(...times) : null,
+      median: PES.median(times),
+      slowest: times.length ? Math.max(...times) : null,
+      profile,
+      peak: peak ? { minute: peak.minute, total: peak.total } : null,
+    };
+  };
+
+  // Finishers per minute of finish time, split by gender where known (club
+  // reports give no gender, so those only count towards the total).
   function finishTimeProfile(finishers) {
     const times = finishers.filter((f) => f.time !== null);
     if (times.length === 0) return [];
@@ -55,7 +71,7 @@
     for (let m = first; m <= last; m += 1) profile.push({ minute: m, ...zeroes(GENDERS), total: 0 });
     times.forEach((f, i) => {
       const bucket = profile[minutes[i] - first];
-      bucket[f.gender] += 1;
+      if (f.gender in bucket) bucket[f.gender] += 1;
       bucket.total += 1;
     });
     return profile;
@@ -105,9 +121,6 @@
     }
 
     const sum = (o) => Object.values(o).reduce((a, b) => a + b, 0);
-    const times = finishers.map((f) => f.time).filter((t) => t !== null);
-    const profile = finishTimeProfile(finishers);
-    const peak = profile.reduce((best, b) => (b.total > (best?.total ?? -1) ? b : best), null);
     const ageGrades = finishers.map((f) => f.ageGrade).filter((g) => g !== null && !Number.isNaN(g));
     const roles = new Set(volunteers.flatMap((v) => v.roles));
 
@@ -128,13 +141,7 @@
       averageAge: ageCount ? Math.round(ageTotal / ageCount) : null,
       topAgeGrade: ageGrades.length ? Math.max(...ageGrades) : null,
       distanceKm: finishers.length * (juniors ? 2 : 5),
-      times: {
-        fastest: times.length ? Math.min(...times) : null,
-        median: PES.median(times),
-        slowest: times.length ? Math.max(...times) : null,
-        profile,
-        peak: peak ? { minute: peak.minute, total: peak.total } : null,
-      },
+      times: PES.timesSummary(finishers),
       ageProfile: ageProfile(finishers),
       volunteers: {
         count: data.volunteerCount,

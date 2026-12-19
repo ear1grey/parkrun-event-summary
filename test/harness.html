@@ -78,18 +78,25 @@ window.chrome = {
 };
 
 const manifest = await (await fetch('/manifest.json')).json();
-const entry = path.includes('futureroster') ? manifest.content_scripts[1] : manifest.content_scripts[0];
+// Club reports are registered at run time by src/background.js; mirror its list.
+const CLUB_SCRIPT = {
+  js: ['src/lib/chart.js', 'src/lib/labels.js', 'src/lib/html2canvas.min.js', 'src/pes/core.js', 'src/pes/stats.js',
+    'src/pes/charts.js', 'src/pes/share.js', 'src/club.js'],
+  css: ['src/pes/pes.css', 'src/style.css'],
+};
+const entry = path.includes('consolidatedclub') ? CLUB_SCRIPT
+  : path.includes('futureroster') ? manifest.content_scripts[1] : manifest.content_scripts[0];
 history.replaceState(null, '', path + location.search);
 for (const css of entry.css) {
   const link = document.createElement('link');
   link.rel = 'stylesheet';
-  link.href = `/${css}`;
+  link.href = `/${css}?t=${Date.now()}`;
   document.head.append(link);
 }
 for (const src of entry.js) {
   await new Promise((resolve, reject) => {
     const s = document.createElement('script');
-    s.src = `/${src}`;
+    s.src = `/${src}?t=${Date.now()}`;
     s.onload = resolve;
     s.onerror = reject;
     document.head.append(s);

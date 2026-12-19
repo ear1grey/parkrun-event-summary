@@ -3,34 +3,9 @@
 // have told us which row is theirs); event history and parkrunner pages are
 // handled by history.js and athlete.js.
 
-// Parkrun club shirt / wristband colours with WCAG-checked foreground ink
-// (no black text-stroke needed).
-const RUN_CLUBS = {
-  10: { label: '10', sub: 'U18', bg: '#0E7C7B', fg: '#FFFFFF' },
-  25: { label: '25', bg: '#5B3FA6', fg: '#FFFFFF' },
-  50: { label: '50', bg: '#DC2626', fg: '#FFFFFF' },
-  100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
-  250: { label: '250', bg: '#169C6F', fg: '#FFFFFF' },
-  500: { label: '500', bg: '#2563EB', fg: '#FFFFFF' },
-  1000: { label: '1K', bg: '#EAB308', fg: '#18181B' },
-};
-
-const JUNIOR_CLUBS = {
-  11: { label: 'Half', sub: '11', bg: '#F9C846', fg: '#18181B' },
-  21: { label: 'Marathon', sub: '21', bg: '#F97B22', fg: '#18181B' },
-  50: { label: 'Ultra', sub: '50', bg: '#9333EA', fg: '#FFFFFF' },
-  100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
-  250: { label: '250', bg: '#169C6F', fg: '#FFFFFF' },
-};
-
-const VOLUNTEER_CLUBS = {
-  25: { label: 'V25', bg: '#7E22CE', fg: '#FFFFFF' },
-  50: { label: 'V50', bg: '#BE185D', fg: '#FFFFFF' },
-  100: { label: 'V100', bg: '#0F766E', fg: '#FFFFFF' },
-  250: { label: 'V250', bg: '#1D4ED8', fg: '#FFFFFF' },
-  500: { label: 'V500', bg: '#92400E', fg: '#FFFFFF' },
-  1000: { label: 'V1K', bg: '#EAB308', fg: '#18181B' },
-};
+const RUN_CLUBS = PES.CLUB_STYLES.run;
+const JUNIOR_CLUBS = PES.CLUB_STYLES.junior;
+const VOLUNTEER_CLUBS = PES.CLUB_STYLES.volunteer;
 
 // Simplified, modular sections a Run Director can switch off.
 // Hiding either sibling in a 2-column band lets the other expand cleanly.
@@ -42,7 +17,7 @@ const TILES = [
   ['volunteers', 'Volunteer team'],
 ];
 const HIDDEN_TILES_KEY = 'pes-hidden-tiles';
-const ME_KEY = 'pes-my-parkrunner-id';
+const ME_KEY = PES.ME_KEY;
 
 const fmt = (value) => Number(value ?? 0).toLocaleString('en-GB');
 const pct = (part, whole) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : '0%');
@@ -300,18 +275,7 @@ function createChartsBand(target, s) {
 
 // ---- Band 4: Milestones & Volunteer Team ------------------------------------
 
-function milestoneChip(meta, count) {
-  const chip = el('span', 'pes-chip');
-  chip.style.backgroundColor = meta.bg;
-  chip.style.color = meta.fg;
-  if (meta.border) chip.style.border = `1px solid ${meta.border}`;
-
-  const lbl = el('span', 'pes-chip-label', meta.label);
-  if (meta.sub) lbl.append(' ', el('span', 'pes-chip-sub', meta.sub));
-  const badge = el('span', 'pes-chip-count', `×${fmt(count)}`);
-  chip.append(lbl, badge);
-  return chip;
-}
+const milestoneChip = (meta, count) => PES.ui.milestoneChip(meta, count);
 
 
 function createCommunityBand(target, s) {
@@ -470,10 +434,21 @@ function createTilePicker(card) {
 // The reader picks their own row once; only their parkrunner ID is kept, in
 // extension storage on this device. The card itself never shows a name.
 
+// The club shown in the reader's own results row, kept so the settings page
+// can link to the club's weekly report. Only the club's number and name.
+function rememberMyClub(athleteId) {
+  const link = [...document.querySelectorAll('.Results-table-row a[href*="/parkrunner/"]')]
+    .find((a) => a.getAttribute('href').match(/\/parkrunner\/(\d+)/)?.[1] === String(athleteId));
+  const club = link?.closest('.Results-table-row')?.querySelector('a[href*="/groups/"]');
+  const num = PES.parseClubNumber(club?.getAttribute('href'));
+  if (num) PES.prefs.set(PES.CLUB_KEY, { num, name: club.textContent.trim() });
+}
+
 function personalCard(data, athleteId, anchor) {
   document.querySelector('#pes-me-wrap')?.remove();
   const p = PES.personalStats(data, athleteId);
   if (!p) return false;
+  rememberMyClub(athleteId);
 
   const wrap = document.createElement('div');
   wrap.id = 'pes-me-wrap';
@@ -580,6 +555,7 @@ function personalCard(data, athleteId, anchor) {
 
   const forget = PES.button('Not me – forget', async () => {
     await PES.prefs.remove(ME_KEY);
+    await PES.prefs.remove(PES.CLUB_KEY);
     wrap.remove();
     personalPrompt(data, anchor);
   });
@@ -712,11 +688,14 @@ async function renderResults() {
 }
 
 
-function setUpCharts() {
-  if (typeof ChartDataLabels !== 'undefined') {
-    Chart.register(ChartDataLabels);
-    Chart.defaults.set('plugins.datalabels', { display: false });
-  }
+// If this is the reader's home parkrun, keep its proper name ("Portsmouth
+// Lakeside") for the settings page, which otherwise only knows the address.
+async function noteHomeName() {
+  const home = await PES.prefs.get(PES.HOME_KEY, null);
+  const here = PES.parseEventUrl(String(window.location.href));
+  if (!home || !here || here.slug !== home.slug) return;
+  const name = document.title.split('|').pop().trim();
+  if (name && name !== home.name) PES.prefs.set(PES.HOME_KEY, { ...home, name });
 }
 
 
@@ -730,10 +709,12 @@ function main() {
     return;
   }
 
-  setUpCharts();
+  PES.charts.setUp();
+  if (type === 'results' || type === 'eventhistory') noteHomeName();
   if (type === 'results') renderResults();
   if (type === 'eventhistory') PES.renderHistory();
   if (type === 'athlete') PES.renderYear();
+  if (type === 'group') PES.renderGroup();
 }
 
 

@@ -16,8 +16,46 @@
     const path = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[?#]/)[0];
     if (/\/parkrunner\/\d+\/all\/?$/.test(path)) return 'athlete';
     if (/\/results\/eventhistory\/?$/.test(path)) return 'eventhistory';
+    if (/^\/[^/]+\/groups\/\d+\/?$/.test(path)) return 'group';
     if (global.parkrunResultsPage?.isParkrunEventResultsPage(url)) return 'results';
     return null;
+  };
+
+  // Settings kept in storage.local. Shared with the settings page.
+  PES.ME_KEY = 'pes-my-parkrunner-id';
+  PES.HOME_KEY = 'pes-home-parkrun';
+  PES.CLUB_KEY = 'pes-my-club';
+
+  PES.PARKRUN_HOSTS = ['parkrun.ca', 'parkrun.co.at', 'parkrun.co.nl', 'parkrun.co.nz', 'parkrun.co.za',
+    'parkrun.com.au', 'parkrun.com.de', 'parkrun.dk', 'parkrun.fi', 'parkrun.fr', 'parkrun.ie', 'parkrun.it',
+    'parkrun.jp', 'parkrun.lt', 'parkrun.my', 'parkrun.no', 'parkrun.org.uk', 'parkrun.pl', 'parkrun.ru',
+    'parkrun.se', 'parkrun.sg', 'parkrun.us'];
+  const NOT_EVENTS = ['results', 'parkrunner', 'about', 'news', 'groups', 'special-events', 'volunteer',
+    'events', 'cancellations', 'blog', 'wp-content', 'search', 'faqs', 'challenges'];
+
+  // A parkrun event's own address -> { host, slug }, or null. Accepts anything
+  // from "parkrun.org.uk/lakeside" to a full results-page URL.
+  PES.parseEventUrl = function parseEventUrl(input) {
+    const raw = String(input ?? '').trim();
+    if (!raw) return null;
+    let url;
+    try {
+      url = new URL(/^[a-z]+:\/\//i.test(raw) ? raw : `https://${raw}`);
+    } catch {
+      return null;
+    }
+    const host = url.hostname.toLowerCase().replace(/^www\./, '');
+    if (!PES.PARKRUN_HOSTS.includes(host)) return null;
+    const slug = url.pathname.split('/').filter(Boolean)[0]?.toLowerCase();
+    if (!slug || NOT_EVENTS.includes(slug) || !/^[a-z0-9-]+$/.test(slug)) return null;
+    return { host: `www.${host}`, slug };
+  };
+
+  // A club's number from a club link ("/groups/2793", "?clubNum=2793") or a bare number.
+  PES.parseClubNumber = function parseClubNumber(input) {
+    const raw = String(input ?? '').trim();
+    const m = raw.match(/(?:\/groups\/|clubNum=)(\d+)/i) || raw.match(/^(\d+)$/);
+    return m ? Number(m[1]) : null;
   };
 
   PES.isJuniorsUrl = function isJuniorsUrl(url) {

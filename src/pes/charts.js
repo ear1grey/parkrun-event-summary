@@ -465,5 +465,13 @@
     });
   };
 
+  // Once per page, before drawing: data labels are opt-in per chart.
+  PES.charts.setUp = function setUp() {
+    if (typeof ChartDataLabels !== 'undefined') {
+      Chart.register(ChartDataLabels);
+      Chart.defaults.set('plugins.datalabels', { display: false });
+    }
+  };
+
   PES.charts.COLOURS = COLOURS;
 })(typeof globalThis !== 'undefined' ? globalThis : self);

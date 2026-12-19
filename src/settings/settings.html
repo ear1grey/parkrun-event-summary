@@ -1,0 +1,103 @@
+<!DOCTYPE html>
+<html lang="en-GB">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>parkrun Event Summary – settings</title>
+<link rel="stylesheet" href="settings.css">
+</head>
+<body>
+<header class="top">
+  <img src="../i/logo48.png" alt="" width="32" height="32">
+  <div>
+    <h1>parkrun Event Summary</h1>
+    <p class="muted" id="version"></p>
+  </div>
+</header>
+
+<main>
+  <section id="home">
+    <h2>Your home parkrun</h2>
+    <div id="home-set" hidden>
+      <p class="home-name"><strong id="home-name"></strong> <span class="muted" id="home-host"></span></p>
+      <ul class="links" id="home-links"></ul>
+      <p class="actions"><button type="button" class="subtle" id="home-clear">Change home parkrun</button></p>
+    </div>
+    <div id="home-unset" hidden>
+      <p>Set your home parkrun to get quick links to its results, history and volunteer roster.</p>
+      <p id="home-here-wrap" hidden><button type="button" class="primary" id="home-here"></button></p>
+      <form id="home-form">
+        <label for="home-input" id="home-label">Paste its web address</label>
+        <div class="row">
+          <input id="home-input" type="text" inputmode="url" placeholder="parkrun.org.uk/portsmouthlakeside" autocomplete="off">
+          <button type="submit">Save</button>
+        </div>
+        <p class="error" id="home-error" hidden>That doesn't look like a parkrun event's address. Try something like parkrun.org.uk/portsmouthlakeside</p>
+      </form>
+    </div>
+  </section>
+
+  <section id="me">
+    <h2>You</h2>
+    <p id="me-set" hidden><a id="me-year" target="_blank">My parkrun year</a> <span class="muted">· from the parkrunner you picked with Find me</span></p>
+    <p id="me-unset" class="muted" hidden>Use <strong>Find me</strong> below the summary on any results page you ran in, and your own card and parkrun year appear there.</p>
+  </section>
+
+  <section id="club">
+    <h2>Your club</h2>
+    <div id="club-set" hidden>
+      <p><strong id="club-name"></strong></p>
+      <ul class="links" id="club-links"></ul>
+      <p class="actions"><button type="button" class="subtle" id="club-clear">Change club</button></p>
+    </div>
+    <div id="club-unset" hidden>
+      <p class="muted">Picked up from your results row when you use Find me, or paste your club's link from a results page.</p>
+      <form id="club-form">
+        <label for="club-input">Club link or number</label>
+        <div class="row">
+          <input id="club-input" type="text" autocomplete="off" placeholder="parkrun.org.uk/…/groups/1234">
+          <button type="submit">Save</button>
+        </div>
+        <p class="error" id="club-error" hidden>Paste the link behind your club's name in a results table, or its number.</p>
+      </form>
+    </div>
+
+    <div class="optin" data-full>
+      <h3>"Where we ran" on club reports</h3>
+      <p>parkrun publishes a weekly report of where every member of a club ran. Switch this on to add a shareable summary to those reports: members per parkrun, times and first finishers, never names. The reports live on parkrun.com, so your browser will ask before the extension can read them.</p>
+      <p class="actions">
+        <button type="button" class="primary" id="club-on" hidden>Switch on for parkrun.com club reports</button>
+        <span id="club-is-on" hidden><span class="ok">On.</span> <button type="button" class="subtle" id="club-off">Switch off</button></span>
+      </p>
+    </div>
+    <p class="muted" data-popup id="club-optin-hint" hidden>Summaries on club reports are off. <a href="#" class="open-settings">Switch on in settings</a>.</p>
+  </section>
+
+  <section id="parkroster" class="promo">
+    <h2>Run Director or Volunteer Coordinator?</h2>
+    <p>You might like <a href="https://boakes.org/apps/parkroster/" target="_blank">ParkRoster</a>, my free app that turns your event's volunteer roster into a Saturday-morning checklist: who's arrived, who covered which role, and a summary at the end. Nothing leaves your phone.</p>
+    <p>It's in testing on Android. To try it:</p>
+    <ol>
+      <li>Join the <a href="https://groups.google.com/g/parkroster" target="_blank">ParkRoster Google Group</a> with the Google account you use on Google Play.</li>
+      <li><a href="https://play.google.com/apps/testing/org.boakes.parkroster" target="_blank">Opt in on Google Play</a> and install it.</li>
+    </ol>
+  </section>
+
+  <section id="data" data-full>
+    <h2>Your data</h2>
+    <p>Everything here stays in your browser on this device. The extension reads only the parkrun page you have open, never fetches other pages, and sends nothing anywhere.</p>
+    <ul id="data-list"></ul>
+    <p class="actions"><button type="button" class="danger" id="forget-all">Forget everything</button> <span class="ok" id="forgot" hidden>Done.</span></p>
+  </section>
+</main>
+
+<footer>
+  <a href="https://boakes.org/apps/parkrun-event-summary/" target="_blank">About</a>
+  <a href="https://github.com/ear1grey/parkrun-event-summary/issues" target="_blank">Report a problem</a>
+  <a href="#" class="open-settings" data-popup hidden>All settings</a>
+</footer>
+
+<script src="../pes/core.js"></script>
+<script src="settings.js"></script>
+</body>
+</html>

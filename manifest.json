@@ -1,12 +1,31 @@
 {
   "manifest_version": 3,
   "name": "parkrun Event Summary",
-  "version": "2.0.1",
+  "version": "2.1.0",
   "description": "Shareable summaries for parkrun results, event history & your year, plus volunteer roster tools. Local only; nothing collected.",
   "icons": {
     "16": "src/i/logo16.png",
     "48": "src/i/logo48.png",
     "128": "src/i/logo128.png"
+  },
+  "action": {
+    "default_title": "parkrun Event Summary",
+    "default_popup": "src/settings/settings.html",
+    "default_icon": {
+      "16": "src/i/logo16.png",
+      "48": "src/i/logo48.png",
+      "128": "src/i/logo128.png"
+    }
+  },
+  "options_ui": {
+    "page": "src/settings/settings.html",
+    "open_in_tab": true
+  },
+  "background": {
+    "service_worker": "src/background.js",
+    "scripts": [
+      "src/background.js"
+    ]
   },
   "content_scripts": [
     {
@@ -54,7 +73,29 @@
         "*://*.parkrun.ru/parkrunner/*/all/*",
         "*://*.parkrun.se/parkrunner/*/all/*",
         "*://*.parkrun.sg/parkrunner/*/all/*",
-        "*://*.parkrun.us/parkrunner/*/all/*"
+        "*://*.parkrun.us/parkrunner/*/all/*",
+        "*://*.parkrun.ca/*/groups/*",
+        "*://*.parkrun.co.at/*/groups/*",
+        "*://*.parkrun.co.nl/*/groups/*",
+        "*://*.parkrun.co.nz/*/groups/*",
+        "*://*.parkrun.co.za/*/groups/*",
+        "*://*.parkrun.com.au/*/groups/*",
+        "*://*.parkrun.com.de/*/groups/*",
+        "*://*.parkrun.dk/*/groups/*",
+        "*://*.parkrun.fi/*/groups/*",
+        "*://*.parkrun.fr/*/groups/*",
+        "*://*.parkrun.ie/*/groups/*",
+        "*://*.parkrun.it/*/groups/*",
+        "*://*.parkrun.jp/*/groups/*",
+        "*://*.parkrun.lt/*/groups/*",
+        "*://*.parkrun.my/*/groups/*",
+        "*://*.parkrun.no/*/groups/*",
+        "*://*.parkrun.org.uk/*/groups/*",
+        "*://*.parkrun.pl/*/groups/*",
+        "*://*.parkrun.ru/*/groups/*",
+        "*://*.parkrun.se/*/groups/*",
+        "*://*.parkrun.sg/*/groups/*",
+        "*://*.parkrun.us/*/groups/*"
       ],
       "js": [
         "src/lib/chart.js",
@@ -69,6 +110,7 @@
         "src/pes/share.js",
         "src/history.js",
         "src/athlete.js",
+        "src/group.js",
         "src/script.js"
       ],
       "run_at": "document_end",
@@ -119,13 +161,19 @@
     "gecko": {
       "id": "parkrun-event-summary@boakes.org",
       "data_collection_permissions": {
-        "required": ["none"]
+        "required": [
+          "none"
+        ]
       }
     }
   },
   "permissions": [
     "clipboardWrite",
+    "scripting",
     "storage"
+  ],
+  "optional_host_permissions": [
+    "*://www.parkrun.com/results/consolidatedclub/*"
   ],
   "web_accessible_resources": [
     {
