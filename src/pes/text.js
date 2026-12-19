@@ -100,6 +100,34 @@
     return lines.join('\n');
   };
 
+  const MONTH_NAMES = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+  // "2025-03-01" -> "1 Mar 2025"; with { month: true }, "Mar 2025".
+  PES.formatDate = function formatDate(iso, { month = false } = {}) {
+    if (!iso) return '';
+    const [y, m, d] = iso.split('-').map(Number);
+    return month ? `${MONTH_NAMES[m - 1]} ${y}` : `${d} ${MONTH_NAMES[m - 1]} ${y}`;
+  };
+
+  // One runner at one event. `event` is the event's name, never the runner's.
+  PES.eventRunnerText = function eventRunnerText(s, event) {
+    const lines = [`My runs at ${event}`];
+    lines.push(`${plural(s.runs, 'run')} since ${PES.formatDate(s.first, { month: true })}.`);
+    lines.push(`Fastest: ${PES.formatTime(s.fastest.time)} (${PES.formatDate(s.fastest.date)}). Typical: ${PES.formatTime(s.medianTime)}.`);
+    if (s.bestAgeGrade) lines.push(`Best age grade: ${s.bestAgeGrade.ageGrade.toFixed(2)}%.`);
+    if (s.coursePBs) lines.push(`${plural(s.coursePBs, 'course PB')}.`);
+    if (s.years.length > 1) {
+      lines.push(`Best each year: ${s.years.map((y) => `${y.year} ${PES.formatTime(y.bestTime)}`).join(', ')}.`);
+    }
+    return lines.join('\n');
+  };
+
+  PES.eventRunnerAltText = function eventRunnerAltText(s, event, mode) {
+    const grade = mode === 'ageGrade';
+    const yearly = s.years.map((y) => `${y.year} ${grade ? `${(y.bestAgeGrade ?? 0).toFixed(1)}%` : PES.formatTime(y.bestTime)} from ${plural(y.runs, 'run')}`);
+    return `A card summarising one parkrunner's ${plural(s.runs, 'run')} at ${event} since ${PES.formatDate(s.first, { month: true })}: fastest ${PES.formatTime(s.fastest.time)}, typical ${PES.formatTime(s.medianTime)}${s.bestAgeGrade ? `, best age grade ${s.bestAgeGrade.ageGrade.toFixed(2)}%` : ''}, ${plural(s.coursePBs, 'course PB')}. A chart plots the ${grade ? 'age grade' : 'time'} of every run with a rolling typical line. Bars show the best ${grade ? 'age grade' : 'time'} each year: ${yearly.join('; ')}. A histogram shows how many runs finished in each minute.`;
+  };
+
   PES.yearAltText = function yearAltText(y) {
     return `A year-in-review card for a parkrunner's ${y.year}: ${plural(y.runs, 'parkrun')} at ${plural(y.events, 'event')}, ${n(y.km)} km${y.fastest ? `, fastest time ${PES.formatTime(y.fastest.time)}` : ''}, longest streak ${n(y.longestStreak)} weeks. A bar chart shows runs per month: ${y.months.map((c, i) => `${['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'][i]} ${c}`).join(', ')}.`;
   };

@@ -160,4 +160,29 @@
     }).filter((run) => run.date && run.time !== null)
       .sort((a, b) => a.date.localeCompare(b.date));
   };
+
+  // A parkrunner's page at one event (/<event>/parkrunner/<id>/). Its "All
+  // Results" table has no Event column: date, run number, position, time, age
+  // grade, PB. Of the three tables it is the one whose rows link to results.
+  // The PB column is not read: it is translated, and course PBs can be worked
+  // out from the times (see eventRunnerStats).
+  PES.extractEventRuns = function extractEventRuns(doc) {
+    const table = [...doc.querySelectorAll('table')]
+      .map((t) => ({ t, links: t.querySelectorAll('tbody tr td a[href*="/results/"]').length }))
+      .filter(({ links }) => links > 0)
+      .sort((a, b) => b.links - a.links)[0]?.t;
+    if (!table) return [];
+
+    const rows = [...table.querySelectorAll('tbody tr')].filter((r) => r.cells.length >= 5);
+    const parseDate = dateParser(rows.map((r) => text(r.cells[0])));
+
+    return rows.map((r) => ({
+      date: parseDate(text(r.cells[0])),
+      runNumber: PES.toInt(text(r.cells[1])),
+      position: PES.toInt(text(r.cells[2])),
+      time: PES.parseTime(text(r.cells[3])),
+      ageGrade: parseFloat(text(r.cells[4])) || null,
+    })).filter((run) => run.date && run.time !== null)
+      .sort((a, b) => a.date.localeCompare(b.date));
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

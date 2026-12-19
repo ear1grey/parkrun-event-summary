@@ -332,4 +332,102 @@
       totalRuns: runs.length,
     };
   };
+
+  // Median of each run and the (up to) `size - 1` runs before it; null until
+  // there are three to go on, so one odd first run doesn't set the line.
+  function rollingMedian(values, size) {
+    return values.map((v, i) => {
+      if (v === null) return null;
+      const window = values.slice(Math.max(0, i - size + 1), i + 1).filter((x) => x !== null);
+      return window.length >= 3 ? PES.median(window) : null;
+    });
+  }
+
+  function quartiles(values) {
+    const sorted = [...values].sort((a, b) => a - b);
+    const at = (q) => {
+      const pos = (sorted.length - 1) * q;
+      const lo = Math.floor(pos);
+      return sorted[lo] + (sorted[Math.min(lo + 1, sorted.length - 1)] - sorted[lo]) * (pos - lo);
+    };
+    return { q1: at(0.25), q3: at(0.75) };
+  }
+
+  // How far the chart's axis should reach before a run counts as an outlier
+  // (a walk, pacing, a buggy): far enough to keep ordinary bad days in view.
+  function outlierLimit(values, direction) {
+    if (values.length < 4) return direction > 0 ? Math.max(...values) : Math.min(...values);
+    const { q1, q3 } = quartiles(values);
+    const reach = 3 * Math.max(q3 - q1, 1);
+    return direction > 0
+      ? Math.min(Math.max(...values), q3 + reach)
+      : Math.max(Math.min(...values), q1 - reach);
+  }
+
+  // One runner at one event, from /<event>/parkrunner/<id>/. Runs are in date
+  // order. A course PB is a run faster than every earlier run here, which is
+  // how parkrun marks them; the first run sets the bar and isn't counted.
+  PES.ROLLING_RUNS = 5;
+  PES.eventRunnerStats = function eventRunnerStats(runs) {
+    if (runs.length === 0) return null;
+
+    let best = Infinity;
+    const marked = runs.map((run, i) => {
+      const coursePB = i > 0 && run.time < best;
+      best = Math.min(best, run.time);
+      return { ...run, coursePB };
+    });
+
+    const times = marked.map((r) => r.time);
+    const grades = marked.map((r) => r.ageGrade);
+    const knownGrades = grades.filter((g) => g !== null);
+    const rollingTime = rollingMedian(times, PES.ROLLING_RUNS);
+    const rollingGrade = rollingMedian(grades, PES.ROLLING_RUNS);
+
+    const fastest = marked.reduce((a, r) => (r.time < a.time ? r : a));
+    const bestGrade = marked.reduce((a, r) => ((r.ageGrade ?? 0) > (a?.ageGrade ?? 0) ? r : a), null);
+    const pbs = marked.filter((r) => r.coursePB);
+
+    const byYear = {};
+    for (const r of marked) {
+      const year = r.date.slice(0, 4);
+      const y = byYear[year] ?? (byYear[year] = { year, runs: 0, bestTime: Infinity, bestAgeGrade: null });
+      y.runs += 1;
+      y.bestTime = Math.min(y.bestTime, r.time);
+      if (r.ageGrade !== null) y.bestAgeGrade = Math.max(y.bestAgeGrade ?? 0, r.ageGrade);
+    }
+
+    const recent = marked.slice(-PES.ROLLING_RUNS);
+    const timeLimit = outlierLimit(times, 1);
+    return {
+      runs: marked.length,
+      first: marked[0].date,
+      last: marked.at(-1).date,
+      fastest: { time: fastest.time, date: fastest.date },
+      medianTime: PES.median(times),
+      recentMedianTime: PES.median(recent.map((r) => r.time)),
+      recentRuns: recent.length,
+      bestAgeGrade: bestGrade?.ageGrade ? { ageGrade: bestGrade.ageGrade, date: bestGrade.date } : null,
+      medianAgeGrade: knownGrades.length ? PES.median(knownGrades) : null,
+      coursePBs: pbs.length,
+      latestPB: pbs.at(-1)?.date ?? null,
+      series: marked.map((r, i) => ({
+        date: r.date,
+        time: r.time,
+        ageGrade: r.ageGrade,
+        coursePB: r.coursePB,
+        rollingTime: rollingTime[i],
+        rollingAgeGrade: rollingGrade[i],
+      })),
+      // Axis limits that leave outliers drawn at the edge rather than
+      // squashing everyone else's runs into a thin band.
+      timeLimit,
+      ageGradeLimit: knownGrades.length ? outlierLimit(knownGrades, -1) : null,
+      years: Object.values(byYear).sort((a, b) => a.year.localeCompare(b.year)),
+      // The histogram leaves outliers out too, rather than stretching its
+      // axis by ten empty minutes for one walk.
+      profile: finishTimeProfile(marked.filter((r) => r.time <= timeLimit).map((r) => ({ time: r.time, gender: 'unknown' }))),
+      slowOutliers: marked.filter((r) => r.time > timeLimit).length,
+    };
+  };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

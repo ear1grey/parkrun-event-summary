@@ -1,7 +1,7 @@
 // Entry point: decides what kind of page this is, then builds its card.
 // Results pages get the event infographic (plus the reader's own card if they
 // have told us which row is theirs); event history and parkrunner pages are
-// handled by history.js and athlete.js.
+// handled by history.js, athlete.js and athlete-event.js.
 
 const RUN_CLUBS = PES.CLUB_STYLES.run;
 const JUNIOR_CLUBS = PES.CLUB_STYLES.junior;
@@ -714,6 +714,7 @@ function main() {
   if (type === 'results') renderResults();
   if (type === 'eventhistory') PES.renderHistory();
   if (type === 'athlete') PES.renderYear();
+  if (type === 'athleteEvent') PES.renderEventRunner();
   if (type === 'group') PES.renderGroup();
 }
 

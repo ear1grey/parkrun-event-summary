@@ -17,6 +17,9 @@ describe('pageType', () => {
     ['https://www.parkrun.org.uk/testville/results/475/', 'results'],
     ['https://www.parkrun.org.uk/testville/results/eventhistory/', 'eventhistory'],
     ['https://www.parkrun.org.uk/parkrunner/1001/all/', 'athlete'],
+    ['https://www.parkrun.org.uk/testville/parkrunner/1001/', 'athleteEvent'],
+    ['https://www.parkrun.org.uk/testville/parkrunner/1001', 'athleteEvent'],
+    ['https://www.parkrun.org.uk/parkrunner/1001/', null],
     ['https://www.parkrun.org.uk/testville/results/clublist/', null],
     ['https://www.parkrun.org.uk/testville/results/courserecords/', null],
   ])('%s -> %s', (url, type) => {
@@ -176,6 +179,67 @@ describe('my parkrun year', () => {
       s.textContent = `${m}/${d}/${y}`;
     });
     expect(w.PES.extractAthleteRuns(doc).at(-1).date).toBe('2026-12-25');
+  });
+});
+
+describe('my runs at one event', () => {
+  const url = 'https://www.parkrun.org.uk/testville/parkrunner/1001/';
+  const w = load('athlete-event.html', url);
+  const runs = w.PES.extractEventRuns(w.document);
+  const s = w.PES.eventRunnerStats(runs);
+
+  it('reads only the All Results table, in date order', () => {
+    expect(runs).toHaveLength(7);
+    expect(runs[0]).toEqual({ date: '2023-05-13', runNumber: 1, position: 200, time: 2182, ageGrade: 40.56 });
+    expect(runs.at(-1).date).toBe('2025-03-01');
+  });
+
+  it('works out course PBs from the times, as parkrun marks them', () => {
+    expect(s.coursePBs).toBe(4);
+    expect(s.series.map((r) => r.coursePB)).toEqual([false, true, true, false, true, false, true]);
+    expect(s.latestPB).toBe('2025-03-01');
+  });
+
+  it('summarises the runs and each year', () => {
+    expect(s).toMatchObject({ runs: 7, first: '2023-05-13', last: '2025-03-01', medianTime: 1370 });
+    expect(s.fastest).toEqual({ time: 1310, date: '2025-03-01' });
+    expect(s.bestAgeGrade).toEqual({ ageGrade: 67.2, date: '2025-03-01' });
+    expect(s.years).toEqual([
+      { year: '2023', runs: 4, bestTime: 1344, bestAgeGrade: 65 },
+      { year: '2024', runs: 2, bestTime: 1330, bestAgeGrade: 66.1 },
+      { year: '2025', runs: 1, bestTime: 1310, bestAgeGrade: 67.2 },
+    ]);
+  });
+
+  it('keeps a walked first run from stretching the chart axis', () => {
+    expect(s.timeLimit).toBeLessThan(2182);
+    expect(s.timeLimit).toBeGreaterThan(1396);
+    expect(s.ageGradeLimit).toBeGreaterThan(40.56);
+  });
+
+  it('rolls a median over the last few runs', () => {
+    expect(s.series[0].rollingTime).toBeNull();
+    expect(s.series[2].rollingTime).toBe(1396);
+    expect(s.series[4].rollingTime).toBe(1370);
+    expect(s.recentRuns).toBe(5);
+    expect(s.recentMedianTime).toBe(1344);
+  });
+
+  it('bins finish times by minute, leaving out the walk', () => {
+    expect(s.profile[0].minute).toBe(21);
+    expect(s.profile.at(-1).minute).toBe(23);
+    expect(s.profile.reduce((a, b) => a + b.total, 0)).toBe(6);
+    expect(s.slowOutliers).toBe(1);
+  });
+
+  it('shares numbers and the event name, never the runner', () => {
+    const text = w.PES.eventRunnerText(s, 'Testville parkrun');
+    expect(text).toContain('My runs at Testville parkrun');
+    expect(text).toContain('7 runs since May 2023');
+    expect(text).toContain('Fastest: 21:50 (1 Mar 2025)');
+    expect(text).toContain('4 course PBs');
+    const alt = w.PES.eventRunnerAltText(s, 'Testville parkrun', 'time');
+    for (const out of [text, alt]) expect(out).not.toMatch(/Test RUNNER|A1001/i);
   });
 });
 

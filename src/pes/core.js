@@ -15,6 +15,7 @@
     if (typeof url !== 'string') return null;
     const path = url.replace(/^[a-z]+:\/\/[^/]+/i, '').split(/[?#]/)[0];
     if (/\/parkrunner\/\d+\/all\/?$/.test(path)) return 'athlete';
+    if (/^\/[^/]+\/parkrunner\/\d+\/?$/.test(path)) return 'athleteEvent';
     if (/\/results\/eventhistory\/?$/.test(path)) return 'eventhistory';
     if (/^\/[^/]+\/groups\/\d+\/?$/.test(path)) return 'group';
     if (global.parkrunResultsPage?.isParkrunEventResultsPage(url)) return 'results';

@@ -270,7 +270,8 @@
             ctx.restore();
             if (opts.totals && b.total > 0) {
               const x = chart.getDatasetMeta(0).data[i].x;
-              drawText(ctx, b.total, x, Math.max(b.top - 6, 14), { size: 12, color: '#FFFFFF' });
+              const label = opts.totalFormat ? opts.totalFormat(b.total, i) : b.total;
+              drawText(ctx, label, x, Math.max(b.top - 6, 14), { size: 12, color: '#FFFFFF' });
             }
           }
           if (opts.trend) drawTrendLine(chart, opts.trend);
@@ -376,7 +377,10 @@
   PES.charts.finishTimes = function finishTimes(
     target,
     profile,
-    { id = 'finish-times', highlightMinute = null, height = 195, peak = null, median = null, heading = null } = {},
+    {
+      id = 'finish-times', highlightMinute = null, height = 195, peak = null, median = null, heading = null,
+      countLabel = null,
+    } = {},
   ) {
     const labels = profile.map((b) => String(b.minute));
     const peakIndex = peak && peak.total > 0 ? profile.findIndex((b) => b.minute === peak.minute) : -1;
@@ -433,6 +437,7 @@
         label: (item) => {
           const b = profile[item.dataIndex];
           if (!b) return '';
+          if (countLabel) return countLabel(b.total);
           const parts = [
             b.male && `${b.male} M`,
             b.female && `${b.female} F`,
@@ -450,7 +455,10 @@
   // A plain single-series bar chart: event history, months of the year.
   PES.charts.simpleBars = function simpleBars(
     target,
-    { id, labels, data, title = null, label = null, height = 220, totals = false, tickSize = 12, colour = COLOURS.bar, trend = null },
+    {
+      id, labels, data, title = null, label = null, height = 220, totals = false, tickSize = 12, colour = COLOURS.bar,
+      trend = null, totalFormat = null, tooltipCallbacks = null,
+    },
   ) {
     return PES.charts.stackedBars(target, {
       id,
@@ -462,7 +470,136 @@
       tickSize,
       radius: 3,
       trend,
+      totalFormat,
+      tooltipCallbacks,
     });
+  };
+
+  // Every run over time as a dot, course PBs picked out, and a line through
+  // the rolling median so the trend shows through week-to-week noise.
+  // points: [{ x: epoch ms, y, highlight, clamped, run }]; line: [{ x, y }].
+  // `limit` is where outliers are drawn (as triangles) instead of their value.
+  PES.charts.timeline = function timeline(
+    target,
+    { id, points, line, height = 240, reverse = false, limit = null, format = String, tooltipLabel = null, lineLabel = 'Typical' },
+  ) {
+    registerPositioner();
+    const { fig, canvas } = figure(target, id, height);
+
+    const clamp = (v) => (limit === null ? v : reverse ? Math.min(v, limit) : Math.max(v, limit));
+    const ys = points.map((p) => clamp(p.y));
+    const pad = (Math.max(...ys) - Math.min(...ys) || 1) * 0.06;
+    const lo = Math.min(...ys) - pad;
+    const hi = Math.max(...ys) + pad;
+    const shown = points.map((p) => ({ ...p, y: clamp(p.y), clamped: clamp(p.y) !== p.y }));
+
+    const xs = points.map((p) => p.x);
+    const day = 86400000;
+    const xMin = Math.min(...xs) - 10 * day;
+    const xMax = Math.max(...xs) + 10 * day;
+    const multiYear = new Date(xMax).getUTCFullYear() > new Date(xMin).getUTCFullYear();
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+
+    const dot = (p) => (p.highlight ? COLOURS.highlight : 'rgba(96, 165, 250, 0.8)');
+    fig.chart = new Chart(canvas, {
+      type: 'scatter',
+      data: {
+        datasets: [
+          {
+            type: 'line',
+            label: lineLabel,
+            data: line.map((p) => ({ x: p.x, y: clamp(p.y) })),
+            borderColor: 'rgba(255, 255, 255, 0.85)',
+            borderWidth: 2,
+            pointRadius: 0,
+            pointHitRadius: 0,
+            tension: 0.35,
+            order: 0,
+          },
+          {
+            label: 'Runs',
+            data: shown,
+            backgroundColor: shown.map(dot),
+            borderColor: shown.map((p) => (p.highlight ? 'rgba(15, 11, 30, 0.85)' : 'transparent')),
+            borderWidth: 1,
+            pointRadius: shown.map((p) => (p.highlight ? 5 : 3.5)),
+            pointHoverRadius: shown.map((p) => (p.highlight ? 7 : 5.5)),
+            pointStyle: shown.map((p) => (p.clamped ? 'triangle' : 'circle')),
+            rotation: reverse ? 180 : 0,
+            order: 1,
+          },
+        ],
+      },
+      options: {
+        animation: false,
+        responsive: true,
+        maintainAspectRatio: false,
+        layout: { padding: { top: 6, left: 0, right: 8, bottom: 0 } },
+        plugins: {
+          legend: { display: false },
+          title: { display: false },
+          datalabels: { display: false },
+          tooltip: {
+            ...TOOLTIP,
+            filter: (item) => item.datasetIndex === 1,
+            callbacks: {
+              title: (items) => {
+                const d = new Date(items[0]?.raw?.x);
+                return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+              },
+              label: (item) => (tooltipLabel ? tooltipLabel(item.raw) : format(item.raw.y)),
+            },
+          },
+        },
+        scales: {
+          x: {
+            type: 'linear',
+            min: xMin,
+            max: xMax,
+            border: { color: 'rgba(255, 255, 255, 0.16)' },
+            grid: { color: 'rgba(255, 255, 255, 0.07)' },
+            afterBuildTicks(axis) {
+              // Year starts across several years; month starts within one.
+              const ticks = [];
+              const start = new Date(xMin);
+              let y = start.getUTCFullYear();
+              let m = multiYear ? 0 : start.getUTCMonth();
+              for (;;) {
+                const t = Date.UTC(y, m, 1);
+                if (t > xMax) break;
+                if (t >= xMin) ticks.push({ value: t });
+                if (multiYear) y += 1;
+                else if (++m > 11) { m = 0; y += 1; }
+              }
+              axis.ticks = ticks;
+            },
+            ticks: {
+              color: 'rgba(255, 255, 255, 0.78)',
+              maxRotation: 0,
+              font: { size: 11, weight: '600', family: FONT_FAMILY },
+              callback: (value) => {
+                const d = new Date(value);
+                return multiYear ? d.getUTCFullYear() : MONTHS[d.getUTCMonth()];
+              },
+            },
+          },
+          y: {
+            reverse,
+            min: lo,
+            max: hi,
+            border: { display: false },
+            grid: { color: 'rgba(255, 255, 255, 0.07)' },
+            ticks: {
+              color: 'rgba(255, 255, 255, 0.62)',
+              maxTicksLimit: 6,
+              font: { size: 11, family: FONT_FAMILY },
+              callback: (value) => format(value),
+            },
+          },
+        },
+      },
+    });
+    return fig;
   };
 
   // Once per page, before drawing: data labels are opt-in per chart.

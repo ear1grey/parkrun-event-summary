@@ -58,7 +58,30 @@ function bigAthlete() {
   return `<html><head><title>results | parkrun UK</title></head><body><div id="main"><h2>Runner (A1)</h2><table><caption>Summary</caption><thead><tr><th></th><th>Fastest</th></tr></thead><tbody><tr><td>Time</td><td>16:00</td></tr></tbody></table><table><caption>All Results</caption><thead><tr><th>Event</th><th>Run Date</th><th>Run Number</th><th>Pos</th><th>Time</th><th>Age Grade</th><th>PB?</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>`;
 }
 
-const sources = { big: bigResults, history: bigHistory, athlete: bigAthlete };
+// One runner's ~90 runs at one event: a walked first run, a steady improvement
+// with PBs, a slower patch, then a recovery.
+function bigAthleteEvent() {
+  const rnd = (() => { let s = 11; return () => (s = (s * 16807) % 2147483647) / 2147483647; })();
+  const runs = [];
+  let d = Date.UTC(2023, 4, 13);
+  for (let i = 0; i < 90; i += 1) {
+    const base = i === 0 ? 2180 : 1420 - Math.min(i, 40) * 5 + (i > 55 && i < 75 ? 60 : 0);
+    const t = Math.round(base + (rnd() - 0.3) * 50);
+    runs.push({ d, t, n: 293 + i });
+    d += 7 * 86400000 * (rnd() < 0.25 ? 2 : 1);
+  }
+  let best = Infinity;
+  const rows = runs.map((r, i) => {
+    const pb = i > 0 && r.t < best;
+    best = Math.min(best, r.t);
+    const date = new Date(r.d);
+    const ds = `${String(date.getUTCDate()).padStart(2, '0')}/${String(date.getUTCMonth() + 1).padStart(2, '0')}/${date.getUTCFullYear()}`;
+    return `<tr><td><a href="/testville/results/${r.n}/"><span class="format-date">${ds}</span></a></td><td><a href="/testville/results/${r.n}/">${r.n}</a></td><td>${Math.round(r.t / 12 - 60)}</td><td>${Math.floor(r.t / 60)}:${String(r.t % 60).padStart(2, '0')}</td><td>${(1320 / r.t * 66).toFixed(2)}%</td><td>${pb ? 'PB' : ''}</td></tr>`;
+  }).reverse().join('');
+  return `<html><head><title>results | Testville parkrun</title></head><body><div id="main"><h2>Runner (A1)</h2><table id="results"><caption>Summary Stats at Testville</caption><thead><tr><th></th><th>Fastest</th></tr></thead><tbody><tr><td>Time</td><td>19:54</td></tr></tbody></table><table class="sortable"><caption>All Results at Testville</caption><thead><tr><th>Run Date</th><th>Run Number</th><th>Pos</th><th>Time</th><th>Age Grade</th><th>PB?</th></tr></thead><tbody>${rows}</tbody></table></div></body></html>`;
+}
+
+const sources = { big: bigResults, history: bigHistory, athlete: bigAthlete, athleteevent: bigAthleteEvent };
 const html = sources[fixture] ? sources[fixture]() : await (await fetch(`/test/fixtures/${fixture}`)).text();
 const parsed = new DOMParser().parseFromString(html, 'text/html');
 document.title = parsed.title;
