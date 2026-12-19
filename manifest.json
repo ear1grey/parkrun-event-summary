@@ -1,7 +1,7 @@
 {
   "manifest_version": 3,
   "name": "parkrun Event Summary",
-  "version": "2.1.0",
+  "version": "2.2.0",
   "description": "Shareable summaries for parkrun results, event history & your year, plus volunteer roster tools. Local only; nothing collected.",
   "icons": {
     "16": "src/i/logo16.png",
