@@ -2,7 +2,7 @@
 
 A browser extension for parkrun participants and Run Directors that adds shareable summaries and volunteer roster tools directly onto parkrun's own pages across all 22 international parkrun sites.
 
-**[Install from the Chrome Web Store](https://chromewebstore.google.com/detail/parkrun-event-summary/nfdbgfodockojbhmenjohphggbokgmaf)**
+**Install:** [Chrome Web Store](https://chromewebstore.google.com/detail/parkrun-event-summary/nfdbgfodockojbhmenjohphggbokgmaf) (also Edge, Brave, Opera and Vivaldi) · [Firefox Add-ons](https://addons.mozilla.org/firefox/addon/parkrun-event-summary/)
 
 ![Event summary infographic](store/01-event-summary.png)
 
