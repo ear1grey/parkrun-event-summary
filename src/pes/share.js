@@ -305,7 +305,7 @@
   PES.creditLine = function creditLine() {
     const p = document.createElement('p');
     p.className = 'pes-credit';
-    p.innerHTML = 'Made with the <a href="https://chromewebstore.google.com/detail/parkrun-event-summary/nfdbgfodockojbhmenjohphggbokgmaf">parkrun Event Summary</a> extension. It only reads this page; nothing is collected or sent anywhere.';
+    p.innerHTML = 'Made with the <a href="https://boakes.org/apps/parkrun-event-summary/">parkrun Event Summary</a> extension. It only reads this page; nothing is collected or sent anywhere.';
     return p;
   };
 

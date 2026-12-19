@@ -115,6 +115,14 @@
       ]
     }
   ],
+  "browser_specific_settings": {
+    "gecko": {
+      "id": "parkrun-event-summary@boakes.org",
+      "data_collection_permissions": {
+        "required": ["none"]
+      }
+    }
+  },
   "permissions": [
     "clipboardWrite",
     "storage"
