@@ -565,6 +565,8 @@ function personalCard(data, athleteId, anchor) {
     filename: `my-parkrun-${(p.event.number || 'result').replace(/\D/g, '')}.png`,
     getText: () => PES.personalText(p),
     extras: [myYear, forget],
+    // Without a chart the card is just a few numbers; not worth an image.
+    share: p.minute !== null,
   });
   toolbar.classList.add('pes-toolbar-small');
   return true;
@@ -572,7 +574,8 @@ function personalCard(data, athleteId, anchor) {
 
 
 // Compact collapsed "My run" section shown below the event infographic until
-// the reader picks themselves, making the personal card discoverable in place.
+// the reader finds themselves: they type their name and pick from finishers
+// on this page. Names stay on screen; only the chosen parkrunner ID is kept.
 function personalPrompt(data, anchor) {
   document.querySelector('#pes-me-wrap')?.remove();
 
@@ -583,65 +586,109 @@ function personalPrompt(data, anchor) {
   wrap.append(card);
   anchor.after(wrap);
 
-  let activeListener = null;
-  function stopPicking() {
-    document.body.classList.remove('pes-picking-me');
-    if (!activeListener) return;
-    document.removeEventListener('click', activeListener, true);
-    activeListener = null;
+  const copy = el('div', 'pes-me-prompt-copy');
+  copy.append(
+    el('strong', 'pes-me-prompt-title', 'My run'),
+    el('span', 'pes-me-prompt-text', 'Positions, age-group rank, PB gap and finish-time highlight. Only your parkrunner ID is kept, on this device.'),
+  );
+
+  const choices = PES.runnerChoices(document);
+  const finder = el('div', 'pes-me-finder');
+  const input = document.createElement('input');
+  input.type = 'search';
+  input.className = 'pes-me-input';
+  input.placeholder = 'Find me: type your name';
+  input.autocomplete = 'off';
+  input.spellcheck = false;
+  input.setAttribute('role', 'combobox');
+  input.setAttribute('aria-label', 'Your name, as in the results below');
+  input.setAttribute('aria-autocomplete', 'list');
+  input.setAttribute('aria-expanded', 'false');
+  input.setAttribute('aria-controls', 'pes-me-options');
+
+  const list = el('ul', 'pes-me-options');
+  list.id = 'pes-me-options';
+  list.setAttribute('role', 'listbox');
+  list.hidden = true;
+  finder.append(input, list);
+  card.append(copy, finder);
+
+  let matches = [];
+  let active = -1;
+
+  function close() {
+    list.hidden = true;
+    input.setAttribute('aria-expanded', 'false');
+    input.removeAttribute('aria-activedescendant');
   }
 
-  function showIdle() {
-    stopPicking();
-    card.classList.remove('pes-me-picking');
-    card.replaceChildren();
-
-    const copy = el('div', 'pes-me-prompt-copy');
-    copy.append(
-      el('strong', 'pes-me-prompt-title', 'My run'),
-      el('span', 'pes-me-prompt-text', 'Positions, age-group rank, PB gap and finish-time highlight — stored on this device only.'),
-    );
-
-    const findMe = PES.button('Find me', showPicking);
-    findMe.classList.add('pes-button-primary');
-
-    card.append(copy, findMe);
+  function highlight(index) {
+    active = index;
+    [...list.children].forEach((li, i) => li.setAttribute('aria-selected', String(i === index)));
+    if (index >= 0) {
+      input.setAttribute('aria-activedescendant', list.children[index].id);
+      list.children[index].scrollIntoView({ block: 'nearest' });
+    } else {
+      input.removeAttribute('aria-activedescendant');
+    }
   }
 
-  function showPicking() {
-    stopPicking();
-    document.body.classList.add('pes-picking-me');
-    card.classList.add('pes-me-picking');
-    card.replaceChildren();
+  async function choose(choice) {
+    close();
+    await PES.prefs.set(ME_KEY, choice.id);
+    personalCard(data, choice.id, anchor);
+    document.querySelector('#pes-me')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+  }
 
-    const copy = el('div', 'pes-me-prompt-copy');
-    copy.append(
-      el('strong', 'pes-me-prompt-title', 'My run'),
-      el('span', 'pes-me-prompt-text', 'Click a name in the results table below — only the parkrunner ID is kept, on this device.'),
-    );
+  function update() {
+    matches = PES.matchRunners(choices, input.value);
+    list.replaceChildren();
+    if (input.value.trim() === '') {
+      close();
+      return;
+    }
+    if (matches.length === 0) {
+      list.append(el('li', 'pes-me-option pes-me-none', 'No one by that name in these results'));
+    }
+    matches.forEach((m, i) => {
+      const li = el('li', 'pes-me-option');
+      li.id = `pes-me-option-${i}`;
+      li.setAttribute('role', 'option');
+      li.append(
+        el('span', 'pes-me-option-name', m.name),
+        el('span', 'pes-me-option-meta', [m.position && `#${fmt(m.position)}`, m.time].filter(Boolean).join(' · ')),
+      );
+      // mousedown, not click, so the input's blur doesn't close the list first.
+      li.addEventListener('mousedown', (event) => {
+        event.preventDefault();
+        choose(m);
+      });
+      li.addEventListener('mousemove', () => highlight(i));
+      list.append(li);
+    });
+    list.hidden = false;
+    input.setAttribute('aria-expanded', 'true');
+    highlight(matches.length ? 0 : -1);
+  }
 
-    const cancel = PES.button('Cancel', showIdle);
-    cancel.classList.add('pes-button-subtle');
-
-    card.append(copy, cancel);
-
-    activeListener = async (event) => {
-      const row = event.target.closest('.Results-table-row');
-      if (!row) return;
-      const link = row.querySelector('a[href*="/parkrunner/"]');
-      const id = link?.getAttribute('href').match(/\/parkrunner\/(\d+)/)?.[1];
-      if (!id) return;
+  input.addEventListener('input', update);
+  input.addEventListener('focus', () => { if (input.value.trim()) update(); });
+  input.addEventListener('blur', close);
+  input.addEventListener('keydown', (event) => {
+    if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
+      if (list.hidden) update();
+      if (!matches.length) return;
       event.preventDefault();
-      event.stopPropagation();
-      stopPicking();
-      await PES.prefs.set(ME_KEY, id);
-      personalCard(data, id, anchor);
-      document.querySelector('#pes-me')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
-    };
-    document.addEventListener('click', activeListener, true);
-  }
+      const step = event.key === 'ArrowDown' ? 1 : -1;
+      highlight((active + step + matches.length) % matches.length);
+    } else if (event.key === 'Enter' && !list.hidden && matches[active]) {
+      event.preventDefault();
+      choose(matches[active]);
+    } else if (event.key === 'Escape') {
+      close();
+    }
+  });
 
-  showIdle();
   return wrap;
 }
 

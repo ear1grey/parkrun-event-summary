@@ -214,10 +214,19 @@
 
   // Adds Copy / Download / size / text buttons after `card`, grouped by intent
   // so every action stays scannable on a single row at desktop widths.
-  // options: { filename, getText, getAltText, extras: [elements] }
+  // options: { filename, getText, getAltText, extras: [elements], share }
+  // With share: false, only the extras are shown (nothing worth copying yet).
   PES.addShareToolbar = function addShareToolbar(card, options) {
     const bar = document.createElement('div');
     bar.className = 'pes-toolbar';
+    if (options.share === false) {
+      const extraGroup = document.createElement('div');
+      extraGroup.className = 'pes-toolbar-group pes-toolbar-extras';
+      extraGroup.append(...(options.extras ?? []));
+      bar.append(extraGroup);
+      card.after(bar);
+      return bar;
+    }
 
     const sizeSelect = document.createElement('select');
     sizeSelect.className = 'pes-size';

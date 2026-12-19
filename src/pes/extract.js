@@ -117,6 +117,41 @@
     return { name, juniors: PES.isJuniorsUrl(url), events: rows };
   };
 
+  // Finishers the reader can pick as themselves in "Find me". Names are used
+  // only for the suggestions on screen; just the chosen ID is ever kept.
+  PES.runnerChoices = function runnerChoices(doc) {
+    return [...doc.querySelectorAll('.Results-table-row')].map((row) => {
+      const id = athleteIdFrom(row);
+      const name = (row.dataset.name ?? '').trim();
+      if (!id || !name) return null;
+      return {
+        id,
+        name,
+        position: PES.toInt(row.dataset.position),
+        time: text(row.querySelector('.Results-table-td--time .compact')) || null,
+      };
+    }).filter(Boolean);
+  };
+
+  // Lower case, accents dropped: "Zoë" matches "zoe".
+  const fold = (s) => s.normalize('NFD').replace(/\p{M}/gu, '').toLowerCase();
+
+  // A name's searchable word starts. "O'Brien" gives "obrien" and "brien".
+  function nameParts(name) {
+    return fold(name).split(/[\s-]+/).flatMap((w) => [w.replace(/['’]/g, ''), ...w.split(/['’]/).slice(1)]);
+  }
+
+  // Choices whose name has a word starting with each word typed, in any
+  // order ("boa rich" finds "Rich BOAKES"). Kept in finishing order.
+  PES.matchRunners = function matchRunners(choices, query, limit = 8) {
+    const words = fold(query).replace(/['’]/g, '').split(/[\s-]+/).filter(Boolean);
+    if (words.length === 0) return [];
+    return choices.filter((c) => {
+      const parts = nameParts(c.name);
+      return words.every((w) => parts.some((p) => p.startsWith(w)));
+    }).slice(0, limit);
+  };
+
   // Dates on athlete pages are written d/m/y or m/d/y depending on the site.
   // Decide once for the whole column: any first part above 12 means d/m/y,
   // any second part above 12 means m/d/y; d/m/y if nothing tells them apart.

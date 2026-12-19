@@ -182,6 +182,49 @@ describe('my parkrun year', () => {
   });
 });
 
+describe('find me suggestions', () => {
+  const w = load('results-en.html', RESULTS_URL);
+  const choices = w.PES.runnerChoices(w.document);
+
+  it('offers each named finisher with their ID, position and time', () => {
+    expect(choices.length).toBeGreaterThan(0);
+    for (const c of choices) {
+      expect(c.id).toMatch(/^\d+$/);
+      expect(c.name).not.toBe('');
+    }
+    expect(choices[0].position).toBe(1);
+    expect(choices[0].time).toMatch(/^\d+:\d{2}/);
+  });
+
+  const people = [
+    { id: '1', name: 'Rich BOAKES' },
+    { id: '2', name: 'Zoë O\'BRIEN' },
+    { id: '3', name: 'Richard ROE' },
+    { id: '4', name: 'Anne-Marie RICHMOND' },
+  ];
+  const ids = (q) => w.PES.matchRunners(people, q).map((p) => p.id);
+
+  it('matches word starts, in any order, ignoring case', () => {
+    expect(ids('rich')).toEqual(['1', '3', '4']);
+    expect(ids('rich boa')).toEqual(['1']);
+    expect(ids('boakes r')).toEqual(['1']);
+    expect(ids('oak')).toEqual([]);
+  });
+
+  it('ignores accents, apostrophes and hyphens', () => {
+    expect(ids('zoe')).toEqual(['2']);
+    expect(ids('obrien')).toEqual(['2']);
+    expect(ids("o'bri")).toEqual(['2']);
+    expect(ids('brien')).toEqual(['2']);
+    expect(ids('marie')).toEqual(['4']);
+  });
+
+  it('suggests nothing for an empty box, and at most the limit', () => {
+    expect(ids('  ')).toEqual([]);
+    expect(w.PES.matchRunners(people, 'r', 2)).toHaveLength(2);
+  });
+});
+
 describe('my runs at one event', () => {
   const url = 'https://www.parkrun.org.uk/testville/parkrunner/1001/';
   const w = load('athlete-event.html', url);

@@ -15,7 +15,7 @@ Install the extension and visit the parkrun website — the relevant summary or 
 - **Copy image** or **Download** as PNG, at its dynamic page width or live-previewed and reflowed for social media: Square (`1:1`), Portrait (`4:5`), or Story (`9:16`).
 - **Copy summary** (ready-to-post paragraph for Facebook or WhatsApp) and **Copy alt text** (accessible image description).
 - **Sections**: show or hide individual panels; your choices are remembered automatically.
-- **Find me / My run**: click **Find me** in the compact **My run** bar below the infographic, then click your name in the results table once. Every results page that includes you then gets a personal **My run** card showing your positions, age-group rank, PB gap, runs to your next milestone, where you finished on the finish-time chart, and a direct link to **My parkrun year**.
+- **Find me / My run**: start typing your name in the **Find me** box in the compact **My run** bar below the infographic and pick yourself from the suggestions (taken from this page's results; only your parkrunner ID is kept). Every results page that includes you then gets a personal **My run** card showing your positions, age-group rank, PB gap, runs to your next milestone, where you finished on the finish-time chart, and a direct link to **My parkrun year**.
 
 For example, open the [Portsmouth Lakeside latest results](https://www.parkrun.org.uk/portsmouthlakeside/results/latestresults/) and the infographic appears at the top of the results page.
 
@@ -24,6 +24,9 @@ A shareable "year in numbers" or all-time card for the event, including attendan
 
 ### Your parkrunner page (`/parkrunner/<id>/all/`)
 **My parkrun year**: an annual summary covering runs, events, new events, distance, fastest time, course PBs, longest weekly streak, milestones, and runs per month.
+
+### Your page at one event (`/<event>/parkrunner/<id>/`)
+**My runs at <event>**: runs there, fastest and typical times, course PBs and best age grade, plus a trend of every run (time or age grade, with a rolling typical line), your best each year, and how your finish times spread.
 
 ### Future roster pages (`/futureroster/`), for Run Directors
 - **Print sheet**: formats one week's roster onto a single A4 page with check boxes for event day.
@@ -76,6 +79,7 @@ To preview cards locally without touching parkrun.org, serve the repo root (e.g.
 - `/test/harness.html?fixture=big` — results infographic & Find me
 - `/test/harness.html?fixture=history&path=/testville/results/eventhistory/` — event history
 - `/test/harness.html?fixture=athlete&path=/parkrunner/1/all/` — My parkrun year
+- `/test/harness.html?fixture=athleteevent&path=/testville/parkrunner/1/` — My runs at one event
 - `/test/harness.html?fixture=consolidatedclub.html&path=/results/consolidatedclub/` — Where we ran (club report)
 - `/test/harness.html?fixture=groups.html&path=/testville/groups/1234/` — club at a parkrun
 - `/test/settings-harness.html` (add `?popup` for the toolbar popup) — settings page, with the `chrome.*` APIs stubbed
