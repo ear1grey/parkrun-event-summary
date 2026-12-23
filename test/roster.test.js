@@ -2,7 +2,7 @@ import { describe, expect, it } from 'vitest';
 import { load } from './load.js';
 
 const URL = 'https://www.parkrun.org.uk/testville/futureroster/';
-const SCRIPTS = ['src/pes/core.js', 'src/roster.js'];
+const SCRIPTS = ['src/pes/core.js', 'src/pes/share.js', 'src/roster.js'];
 
 describe('future roster', () => {
   const w = load('futureroster.html', URL, SCRIPTS);

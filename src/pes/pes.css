@@ -19,9 +19,31 @@
     font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
 }
 
-.pes-card h1 {
+.pes-card .pes-card-title {
     color: #FFA300;
     margin: 0;
+}
+
+/* Read out, not shown. Never use it inside a card that is copied as an image:
+   html2canvas would draw it. */
+.pes-sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    padding: 0;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+/* White inside, dark outside: one of the two shows on any background. */
+.pes-toolbar :focus-visible,
+.pes-credit a:focus-visible,
+.pes-card:focus-visible {
+    outline: 3px solid #1E1838;
+    outline-offset: 2px;
+    box-shadow: 0 0 0 2px #FFFFFF;
 }
 
 /* ---- Shared toolbar under every card -------------------------------------- */
@@ -125,6 +147,101 @@
     color: #261F47;
 }
 
+.pes-button[aria-disabled="true"] {
+    opacity: 0.65;
+    cursor: progress;
+}
+
+.pes-field {
+    display: inline-flex;
+    align-items: center;
+    gap: 6px;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #2B234E;
+    white-space: nowrap;
+}
+
+.pes-button + .pes-field {
+    margin-left: 6px;
+}
+
+/* ---- Outcome of the last action, and the charts' numbers as tables --------- */
+
+/* Always in the page, so its text is announced; only failures are shown. */
+.pes-status:not(.pes-status-error) {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
+}
+
+.pes-status-error {
+    flex: 1 1 100%;
+    margin: 0;
+    font-size: 13px;
+    font-weight: 600;
+    color: #B42318;
+}
+
+.pes-numbers {
+    flex: 1 1 100%;
+    min-width: 0;
+    font-size: 13px;
+    color: #2B234E;
+}
+
+.pes-numbers summary {
+    width: fit-content;
+    padding: 4px 2px;
+    font-weight: 600;
+    cursor: pointer;
+}
+
+.pes-numbers-body {
+    display: flex;
+    flex-wrap: wrap;
+    align-items: flex-start;
+    gap: 12px 24px;
+    max-height: 320px;
+    margin-top: 6px;
+    overflow: auto;
+}
+
+.pes-numbers table {
+    width: auto;
+    margin: 0;
+    border-collapse: collapse;
+    font-size: 13px;
+    background: #FFFFFF;
+}
+
+.pes-numbers caption {
+    padding: 4px 0;
+    font-weight: 700;
+    text-align: left;
+}
+
+.pes-numbers th,
+.pes-numbers td {
+    padding: 3px 10px;
+    border: 1px solid rgba(43, 35, 78, 0.22);
+    color: #2B234E;
+    background: none;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
+}
+
+.pes-numbers thead th:first-child,
+.pes-numbers th[scope="row"] {
+    text-align: left;
+    font-weight: 600;
+}
+
 .pes-toggle {
     display: inline-flex;
     align-items: center;
@@ -162,6 +279,11 @@
     border-radius: 8px;
     padding: 4px 0;
     box-shadow: 0 8px 24px rgba(20, 15, 42, 0.2);
+}
+
+.pes-tiles-menu-right {
+    left: auto;
+    right: 0;
 }
 
 .pes-tiles label {

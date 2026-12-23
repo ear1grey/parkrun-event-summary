@@ -12,8 +12,9 @@ Install the extension and visit the parkrun website — the relevant summary or 
 
 ### Results pages (latest or any past event)
 - **Event infographic**: participants, PBs, first timers, volunteers, combined distance, age profile, finish times (with peak and median callouts), and run *and* volunteer milestones — including junior parkrun 2K wristband milestones on `-juniors/` pages.
-- **Copy image** or **Download** as PNG, at its dynamic page width or live-previewed and reflowed for social media: Square (`1:1`), Portrait (`4:5`), or Story (`9:16`).
+- **Copy image** or **Download** as PNG, at its page width or live-previewed and reflowed for social media: Square (`1:1`), Portrait (`4:5`), or Story (`9:16`).
 - **Copy summary** (ready-to-post paragraph for Facebook or WhatsApp) and **Copy alt text** (accessible image description).
+- **Show the numbers**: every chart's values as tables.
 - **Sections**: show or hide individual panels; your choices are remembered automatically.
 - **Find me / My run**: start typing your name in the **Find me** box in the compact **My run** bar below the infographic and pick yourself from the suggestions (taken from this page's results; only your parkrunner ID is kept). Every results page that includes you then gets a personal **My run** card showing your positions, age-group rank, PB gap, runs to your next milestone, where you finished on the finish-time chart, and a direct link to **My parkrun year**.
 
@@ -43,7 +44,7 @@ These reports are on parkrun.com rather than a country site, so this is off unti
 
 ### Settings and toolbar button
 Click the extension's toolbar button (or open its options) to:
-- set your **home parkrun** (paste its address, or use the parkrun page you're on) and get quick links to its latest results, event history and future roster;
+- set your **home parkrun** (type its name if it's in the UK, paste its address if not, or use the parkrun page you're on) and get quick links to its latest results, event history and future roster;
 - open **My parkrun year** once you've used **Find me**;
 - link to your **club's weekly report** (picked up from your results row by Find me, or paste your club's link), and switch on **Where we ran**;
 - see everything the extension has stored, and **forget everything** in one click.
@@ -68,22 +69,7 @@ I built this after seeing a great event infographic at my local parkrun made fro
 
 Fork [the repository](https://github.com/ear1grey/parkrun-event-summary) and open a pull request, or report bugs and request features via [GitHub Issues](https://github.com/ear1grey/parkrun-event-summary/issues).
 
-```bash
-npm install
-npm test        # unit tests (Vitest + jsdom) using synthetic fixtures; no network access
-npm run lint    # ESLint on src and test
-npm run build   # builds pes.zip and pes.xpi (load unpacked from chrome://extensions)
-```
-
-To preview cards locally without touching parkrun.org, serve the repo root (e.g. `python3 -m http.server 8765`) and open `test/harness.html` with a fixture query:
-- `/test/harness.html?fixture=big` — results infographic & Find me
-- `/test/harness.html?fixture=history&path=/testville/results/eventhistory/` — event history
-- `/test/harness.html?fixture=athlete&path=/parkrunner/1/all/` — My parkrun year
-- `/test/harness.html?fixture=athleteevent&path=/testville/parkrunner/1/` — My runs at one event
-- `/test/harness.html?fixture=consolidatedclub.html&path=/results/consolidatedclub/` — Where we ran (club report)
-- `/test/harness.html?fixture=groups.html&path=/testville/groups/1234/` — club at a parkrun
-- `/test/settings-harness.html` (add `?popup` for the toolbar popup) — settings page, with the `chrome.*` APIs stubbed
-- `/test/harness.html?fixture=futureroster.html&path=/testville/futureroster/` — future roster tools
+[CONTRIBUTING.md](CONTRIBUTING.md) covers setup, previewing cards locally, the project's rules and what to check before merging. [docs/lessons.md](docs/lessons.md) records past mistakes and the tests that guard against them.
 
 The test setup, results-page helpers, and CI workflow originated from Pete Johns' ([@johnsyweb](https://github.com/johnsyweb)) work in PR #11.
 

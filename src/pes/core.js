@@ -52,6 +52,18 @@
     return { host: `www.${host}`, slug };
   };
 
+  // What someone types for their home parkrun. With a slash or a dot inside it,
+  // it's an address; otherwise it's a name, taken to be in the UK.
+  PES.parseHome = function parseHome(input) {
+    const raw = String(input ?? '').trim().replace(/^\/+|\/+$/g, '');
+    if (/\/|\.\S/.test(raw)) return PES.parseEventUrl(raw);
+    const slug = raw.toLowerCase()
+      .replace(/\s*\bparkrun$/, '')
+      .replace(/\s+juniors?$/, '-juniors')
+      .replace(/[\s.'\u2019]/g, '');
+    return slug ? PES.parseEventUrl(`parkrun.org.uk/${slug}`) : null;
+  };
+
   // A club's number from a club link ("/groups/2793", "?clubNum=2793") or a bare number.
   PES.parseClubNumber = function parseClubNumber(input) {
     const raw = String(input ?? '').trim();

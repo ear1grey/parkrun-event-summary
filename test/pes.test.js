@@ -298,14 +298,14 @@ describe('age profile bucket labels', () => {
 });
 
 describe('reflow-aware social export', () => {
-  it('defaults to Dynamic and applies live reflow classes when a fixed size is selected', async () => {
+  it('defaults to page width and applies live reflow classes when a fixed size is selected', async () => {
     const w = load(null, RESULTS_URL, [...CORE, 'src/pes/share.js']);
     w.requestAnimationFrame = (cb) => setTimeout(cb, 0);
     const card = w.PES.createCard('infographic');
     card.dataset.reflow = 'true';
     w.document.body.append(card);
 
-    expect(w.PES.SIZES.original.label).toBe('Dynamic');
+    expect(w.PES.SIZES.original.label).toBe('Page width');
     const bar = w.PES.addShareToolbar(card, { filename: 'test.png' });
     const select = bar.querySelector('select.pes-size');
 

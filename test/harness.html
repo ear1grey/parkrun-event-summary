@@ -3,7 +3,7 @@
      /test/harness.html?fixture=big&path=/testville/results/2026-12-12/
      It loads a synthetic page, stubs the chrome.* APIs and runs the extension's
      scripts in manifest order. No parkrun page is fetched. -->
-<html><head><meta charset="utf-8"><title>harness</title></head><body>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>harness</title></head><body>
 <script type="module">
 const q = new URLSearchParams(location.search);
 const fixture = q.get('fixture') ?? 'results-en.html';

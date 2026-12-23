@@ -87,6 +87,8 @@
     if (series.length === 0) return panel;
     PES.charts.timeline(panel, {
       id: 'pes-runner-trend',
+      label: m.label,
+      highlightLabel: 'Course PB',
       reverse: m.reverse,
       limit: m.limit(s),
       format: m.format,
@@ -103,7 +105,7 @@
 
   function yearsPanel(s, mode) {
     const grade = mode === 'ageGrade';
-    const values = s.years.map((y) => (grade ? y.bestAgeGrade ?? 0 : y.bestTime));
+    const values = s.years.map((y) => (grade ? y.bestAgeGrade : y.bestTime));
     const top = grade ? Math.max(...values) : Math.min(...values);
     const panel = PES.ui.chartPanel({
       title: 'Best each year',
@@ -114,16 +116,18 @@
       labels: s.years.map((y) => [y.year, `${n(y.runs)} ${y.runs === 1 ? 'run' : 'runs'}`]),
       data: values,
       label: grade ? 'Best age grade' : 'Best time',
+      by: 'year',
       colour: values.map((v) => (v === top ? PES.charts.COLOURS.highlight : PES.charts.COLOURS.bar)),
       height: 200,
       totals: true,
-      tickSize: 11,
+      tickSize: 12,
       totalFormat: (v) => (grade ? pct(v) : PES.formatTime(v)),
       tooltipCallbacks: {
         title: (items) => s.years[items[0]?.dataIndex]?.year ?? '',
         label: (item) => {
           const y = s.years[item.dataIndex];
-          return `${grade ? pct(y.bestAgeGrade ?? 0, 2) : PES.formatTime(y.bestTime)} (best of ${n(y.runs)})`;
+          if (grade && y.bestAgeGrade === null) return 'No age grade';
+          return `${grade ? pct(y.bestAgeGrade, 2) : PES.formatTime(y.bestTime)} (best of ${n(y.runs)})`;
         },
       },
     });
@@ -140,6 +144,7 @@
     });
     PES.charts.finishTimes(panel, s.profile, {
       id: 'pes-runner-spread',
+      unit: 'Runs',
       height: 200,
       peak: peak ? { minute: peak.minute, total: peak.total } : null,
       median: s.medianTime,
@@ -176,12 +181,11 @@
     // The page title reads "<section> | <Event> parkrun" in every language.
     const event = document.title.split('|').pop().trim();
 
-    const card = PES.createCard('pes-runner');
+    const card = PES.createCard('pes-runner', 'My runs at this event');
     anchor.before(card);
 
     const picker = document.createElement('select');
     picker.className = 'pes-size';
-    picker.title = 'Chart';
     for (const [value, { label }] of Object.entries(MODES)) {
       const option = document.createElement('option');
       option.value = value;
@@ -198,7 +202,7 @@
       filename: () => `my-${event.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '')}.png`,
       getText: () => PES.eventRunnerText(stats, event),
       getAltText: () => PES.eventRunnerAltText(stats, event, picker.value),
-      extras: [picker],
+      extras: [PES.labelled('Chart', picker)],
     });
     toolbar.after(PES.creditLine());
   };

@@ -87,6 +87,7 @@
       labels: MONTHS,
       data: y.months,
       label: 'Runs',
+      by: 'month',
       height: 215,
       totals: true,
       tickSize: 12,
@@ -104,14 +105,13 @@
     const anchor = tables[0];
     if (!anchor) return;
 
-    const card = PES.createCard('pes-year');
+    const card = PES.createCard('pes-year', 'My parkrun year');
     anchor.before(card);
 
     const years = [...new Set(runs.map((r) => r.date.slice(0, 4)))].sort();
     const thisYear = String(new Date().getFullYear());
     const picker = document.createElement('select');
     picker.className = 'pes-size';
-    picker.title = 'Year';
     for (const value of [...new Set([...years, thisYear])].sort().reverse()) {
       const option = document.createElement('option');
       option.value = value;
@@ -132,7 +132,7 @@
       filename: () => `my-parkrun-${picker.value}.png`,
       getText: () => PES.yearText(stats),
       getAltText: () => PES.yearAltText(stats),
-      extras: [picker],
+      extras: [PES.labelled('Year', picker)],
     });
     toolbar.after(PES.creditLine());
   };

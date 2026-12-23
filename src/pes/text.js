@@ -75,6 +75,16 @@
     return lines.join('\n');
   };
 
+  PES.personalAltText = function personalAltText(p) {
+    const parts = [`A card summarising one parkrunner's run at ${eventTitle(p.event)}${p.event.date ? ` on ${p.event.date}` : ''}.`];
+    if (p.time !== null) parts.push(`Finish time ${PES.formatTime(p.time)}${{ new: ', a new PB', first: ', first time here' }[p.pb?.kind] ?? ''}.`);
+    parts.push(`Position ${n(p.position)} of ${n(p.finishers)}${p.ageGroup && p.ageGroupTotal ? `, and ${n(p.ageGroupPosition)} of ${n(p.ageGroupTotal)} in ${p.ageGroup}` : ''}.`);
+    if (p.ageGrade) parts.push(`Age grade ${Number(p.ageGrade).toFixed(1)}%.`);
+    if (p.runsToNext) parts.push(`${plural(p.runsToNext, 'run')} to go until the ${p.nextMilestone} club.`);
+    if (p.minute !== null) parts.push(`A bar chart of finishers per minute highlights minute ${p.minute}.`);
+    return parts.join(' ');
+  };
+
   PES.historyText = function historyText(h) {
     const scope = h.year ? `in ${h.year}` : 'so far';
     const lines = [`${h.name} ${scope}`];
@@ -124,7 +134,11 @@
 
   PES.eventRunnerAltText = function eventRunnerAltText(s, event, mode) {
     const grade = mode === 'ageGrade';
-    const yearly = s.years.map((y) => `${y.year} ${grade ? `${(y.bestAgeGrade ?? 0).toFixed(1)}%` : PES.formatTime(y.bestTime)} from ${plural(y.runs, 'run')}`);
+    const best = (y) => {
+      if (!grade) return PES.formatTime(y.bestTime);
+      return y.bestAgeGrade === null ? 'none' : `${y.bestAgeGrade.toFixed(1)}%`;
+    };
+    const yearly = s.years.map((y) => `${y.year} ${best(y)} from ${plural(y.runs, 'run')}`);
     return `A card summarising one parkrunner's ${plural(s.runs, 'run')} at ${event} since ${PES.formatDate(s.first, { month: true })}: fastest ${PES.formatTime(s.fastest.time)}, typical ${PES.formatTime(s.medianTime)}${s.bestAgeGrade ? `, best age grade ${s.bestAgeGrade.ageGrade.toFixed(2)}%` : ''}, ${plural(s.coursePBs, 'course PB')}. A chart plots the ${grade ? 'age grade' : 'time'} of every run with a rolling typical line. Bars show the best ${grade ? 'age grade' : 'time'} each year: ${yearly.join('; ')}. A histogram shows how many runs finished in each minute.`;
   };
 

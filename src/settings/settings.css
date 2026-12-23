@@ -4,6 +4,8 @@
     --ink: #1E1838;
     --muted: #5E587A;
     --line: rgba(43, 35, 78, 0.14);
+    --field: #857F9E;
+    --button-line: #2B234E;
     --brand: #2B234E;
     --accent: #FFA300;
     --link: #2B5FB8;
@@ -19,6 +21,8 @@
         --ink: #F1EFF8;
         --muted: #B5B0CC;
         --line: rgba(255, 255, 255, 0.12);
+        --field: #8F88AE;
+        --button-line: #8F88AE; /* the brand purple all but matches the dark card */
         --link: #8AB4F8;
         --ok: #4ADE80;
         --danger: #F97066;
@@ -112,6 +116,7 @@ ol:last-child {
 
 .home-name {
     font-size: 17px;
+    overflow-wrap: anywhere;
 }
 
 .links {
@@ -157,8 +162,27 @@ input[type="text"] {
     font: inherit;
     color: var(--ink);
     background: var(--bg);
-    border: 1px solid var(--line);
+    border: 1px solid var(--field);
     border-radius: 7px;
+}
+
+input[aria-invalid="true"] {
+    border-color: var(--danger);
+}
+
+:focus-visible {
+    outline: 3px solid var(--link);
+    outline-offset: 2px;
+}
+
+.sr {
+    position: absolute;
+    width: 1px;
+    height: 1px;
+    margin: -1px;
+    overflow: hidden;
+    clip-path: inset(50%);
+    white-space: nowrap;
 }
 
 button {
@@ -168,7 +192,7 @@ button {
     font-weight: 700;
     color: #FFFFFF;
     background: var(--brand);
-    border: 1.5px solid var(--brand);
+    border: 1.5px solid var(--button-line);
     border-radius: 7px;
     cursor: pointer;
 }
@@ -182,7 +206,7 @@ button.primary {
 button.subtle {
     color: var(--ink);
     background: transparent;
-    border-color: var(--line);
+    border-color: var(--field);
 }
 
 button.danger {

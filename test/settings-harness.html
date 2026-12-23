@@ -3,7 +3,7 @@
      /test/settings-harness.html          (settings page, as opened in a tab)
      /test/settings-harness.html?popup    (toolbar popup, on a parkrun results tab)
      Stubs the chrome.* APIs the settings page uses; nothing is fetched from parkrun. -->
-<html><head><meta charset="utf-8"><title>settings harness</title></head><body>
+<html><head><meta charset="utf-8"><meta name="viewport" content="width=device-width, initial-scale=1"><title>settings harness</title></head><body>
 <script type="module">
 const popup = new URLSearchParams(location.search).has('popup');
 const store = {};

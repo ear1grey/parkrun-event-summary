@@ -23,6 +23,28 @@
     });
   }
 
+  // Read out by screen readers; everyone else sees the page change.
+  const announce = (message) => { $('status').textContent = message; };
+
+  // Shows or clears a field's error, and takes the user back to the field. The
+  // error describes the field only while it shows: hidden text is still read out.
+  function setError(name, wrong) {
+    const input = $(`${name}-input`);
+    const errorId = `${name}-error`;
+    $(errorId).hidden = !wrong;
+    const ids = (input.getAttribute('aria-describedby') ?? '').split(' ').filter((id) => id && id !== errorId);
+    if (wrong) ids.push(errorId);
+    if (ids.length) input.setAttribute('aria-describedby', ids.join(' '));
+    else input.removeAttribute('aria-describedby');
+    if (wrong) {
+      input.setAttribute('aria-invalid', 'true');
+      announce($(errorId).textContent);
+      input.focus();
+    } else {
+      input.removeAttribute('aria-invalid');
+    }
+  }
+
   const get = async (key) => (await store.get(key))[key] ?? null;
 
   function link(text, href, note) {
@@ -65,7 +87,7 @@
     if (home) {
       const base = `https://${home.host}/${home.slug}`;
       $('home-name').textContent = home.name || home.slug;
-      $('home-host').textContent = home.host.replace(/^www\./, '');
+      $('home-host').textContent = `${home.host.replace(/^www\./, '')}/${home.slug}`;
       $('home-links').replaceChildren(
         link('Latest results', `${base}/results/latestresults/`, 'with the event summary'),
         link('Event history', `${base}/results/eventhistory/`, 'year in numbers'),
@@ -75,12 +97,13 @@
     } else {
       const here = await eventInActiveTab();
       $('home-here-wrap').hidden = !here;
-      $('home-label').textContent = here ? 'Or paste its web address' : 'Paste its web address';
+      $('home-label').textContent = `${here ? 'Or type' : 'Type'} its name (outside the UK, paste its address)`;
       if (here) {
         $('home-here').textContent = `Make ${here.name || here.slug} my home parkrun`;
         $('home-here').onclick = async () => {
           await store.set({ [PES.HOME_KEY]: here });
-          render();
+          await render();
+          homeSaved();
         };
       }
     }
@@ -127,48 +150,83 @@
     }));
   }
 
+  // Saving hides the form being used and clearing hides the button, so each
+  // moves focus to what took its place.
+  function homeSaved() {
+    announce(`Home parkrun saved: ${$('home-name').textContent}, ${$('home-host').textContent}.`);
+    $('home-clear').focus();
+  }
+
   $('home-form').addEventListener('submit', async (e) => {
     e.preventDefault();
-    const where = PES.parseEventUrl($('home-input').value);
-    $('home-error').hidden = Boolean(where);
+    const where = PES.parseHome($('home-input').value);
+    setError('home', !where);
     if (!where) return;
     await store.set({ [PES.HOME_KEY]: { ...where, name: null } });
     $('home-input').value = '';
-    render();
+    await render();
+    homeSaved();
   });
   $('home-clear').addEventListener('click', async () => {
     await store.remove(PES.HOME_KEY);
-    render();
+    await render();
+    announce('Home parkrun removed.');
+    $('home-input').focus();
   });
 
   $('club-form').addEventListener('submit', async (e) => {
     e.preventDefault();
     const num = PES.parseClubNumber($('club-input').value);
-    $('club-error').hidden = Boolean(num);
+    setError('club', !num);
     if (!num) return;
     await store.set({ [PES.CLUB_KEY]: { num, name: null } });
     $('club-input').value = '';
-    render();
+    await render();
+    announce(`Club saved: ${$('club-name').textContent}.`);
+    $('club-clear').focus();
   });
   $('club-clear').addEventListener('click', async () => {
     await store.remove(PES.CLUB_KEY);
-    render();
+    await render();
+    announce('Club removed.');
+    $('club-input').focus();
   });
 
   // The background script registers the club card when this is granted.
   $('club-on').addEventListener('click', async () => {
     await chrome.permissions.request({ origins: CLUB_REPORTS }).catch(() => false);
-    render();
+    await render();
+    if (await hasClubReports()) {
+      announce('Where we ran is on.');
+      $('club-off').focus();
+    }
   });
   $('club-off').addEventListener('click', async () => {
     await chrome.permissions.remove({ origins: CLUB_REPORTS }).catch(() => false);
-    render();
+    await render();
+    if (!(await hasClubReports())) {
+      announce('Where we ran is off.');
+      $('club-on').focus();
+    }
   });
 
-  $('forget-all').addEventListener('click', async () => {
+  // Two steps, because there is no undo. Cancel takes focus, being the safe one.
+  function askToForget(asking) {
+    $('forget-confirm').hidden = !asking;
+    $('forget-all').hidden = asking;
+    $(asking ? 'forget-no' : 'forget-all').focus();
+  }
+  $('forget-all').addEventListener('click', () => {
+    $('forgot').hidden = true;
+    askToForget(true);
+  });
+  $('forget-no').addEventListener('click', () => askToForget(false));
+  $('forget-yes').addEventListener('click', async () => {
     await store.clear();
+    await render();
+    askToForget(false);
     $('forgot').hidden = false;
-    render();
+    announce('Everything has been forgotten.');
   });
 
   chrome.storage.onChanged.addListener(render);

@@ -18,6 +18,7 @@ const TILES = [
 ];
 const HIDDEN_TILES_KEY = 'pes-hidden-tiles';
 const ME_KEY = PES.ME_KEY;
+const MAX_SUGGESTIONS = 8;
 
 const fmt = (value) => Number(value ?? 0).toLocaleString('en-GB');
 const pct = (part, whole) => (whole ? `${((part / whole) * 100).toFixed(1)}%` : '0%');
@@ -58,7 +59,7 @@ function createHeader(target, event) {
   banner.id = 'ghead';
 
   const titleWrap = el('div', 'pes-banner-title');
-  titleWrap.append(el('h1', null, event.name));
+  titleWrap.append(el('h2', 'pes-card-title', event.name));
   if (event.number) titleWrap.append(el('span', 'pes-event-num', event.number));
 
   const meta = el('div', 'pes-banner-meta');
@@ -164,7 +165,7 @@ function createHeadlineBand(target, s) {
   const vCard = createKpiCard('pes-kpi-volunteers');
   const vHead = el('div', 'pes-kpi-head');
   vHead.append(el('p', 'pes-kpi-label', 'Volunteers'));
-  const vest = PES.icon('hiviz', 'Volunteer vest');
+  const vest = PES.icon('hiviz', '');
   vest.className = 'pes-kpi-icon';
   vHead.append(vest);
   vCard.append(vHead, el('p', 'pes-kpi-value', fmt(s.volunteers.count)));
@@ -215,7 +216,7 @@ function createChartsBand(target, s) {
 
     const head = el('div', 'pes-panel-head');
     const left = el('div');
-    left.append(el('h2', 'pes-panel-title', 'Age Profile'));
+    left.append(el('h3', 'pes-panel-title', 'Age Profile'));
 
     const legend = el('div', 'pes-inline-legend');
     const present = [
@@ -250,7 +251,7 @@ function createChartsBand(target, s) {
     const head = el('div', 'pes-panel-head');
     const left = el('div');
     left.append(
-      el('h2', 'pes-panel-title', 'Finish Times'),
+      el('h3', 'pes-panel-title', 'Finish Times'),
       el('p', 'pes-panel-sub', 'Finishers per minute'),
     );
     head.append(left);
@@ -288,7 +289,7 @@ function createCommunityBand(target, s) {
   const mHead = el('div', 'pes-panel-head-inline');
   const mLeft = el('div', 'pes-head-pair');
   mLeft.append(
-    el('h2', 'pes-panel-title', 'Milestones Achieved'),
+    el('h3', 'pes-panel-title', 'Milestones Achieved'),
     el('span', 'pes-head-total', fmt(s.milestones.total)),
   );
   const mSplit = [
@@ -337,9 +338,9 @@ function createCommunityBand(target, s) {
 
   const vHead = el('div', 'pes-panel-head-inline');
   const vLeft = el('div', 'pes-head-pair');
-  const vest = PES.icon('hiviz', 'Volunteer vest');
+  const vest = PES.icon('hiviz', '');
   vest.className = 'pes-kpi-icon';
-  vLeft.append(vest, el('h2', 'pes-panel-title', 'Volunteer Team'));
+  vLeft.append(vest, el('h3', 'pes-panel-title', 'Volunteer Team'));
   vHead.append(vLeft, el('span', 'pes-head-total', fmt(s.volunteers.count)));
   vPanel.append(vHead);
 
@@ -404,11 +405,32 @@ async function applyHiddenTiles(card) {
 
 function createTilePicker(card) {
   const details = el('details', 'pes-tiles');
-  const summary = el('summary', null, 'Sections ▾');
+  const summary = el('summary', null, 'Sections ');
+  const arrow = el('span', null, '▾');
+  arrow.setAttribute('aria-hidden', 'true');
+  summary.append(arrow);
   details.append(summary);
 
   const menu = el('div', 'pes-tiles-menu');
+  menu.setAttribute('role', 'group');
+  menu.setAttribute('aria-label', 'Sections to show');
   details.append(menu);
+
+  details.addEventListener('toggle', () => {
+    menu.classList.remove('pes-tiles-menu-right');
+    // Hang from the button's right edge where the left would run off the page.
+    if (details.open && menu.getBoundingClientRect().right > document.documentElement.clientWidth) {
+      menu.classList.add('pes-tiles-menu-right');
+    }
+  });
+  details.addEventListener('keydown', (event) => {
+    if (event.key !== 'Escape' || !details.open) return;
+    details.open = false;
+    summary.focus();
+  });
+  document.addEventListener('pointerdown', (event) => {
+    if (!details.contains(event.target)) details.open = false;
+  });
 
   PES.prefs.get(HIDDEN_TILES_KEY, []).then((hidden) => {
     for (const [tile, label] of TILES) {
@@ -444,7 +466,7 @@ function rememberMyClub(athleteId) {
   if (num) PES.prefs.set(PES.CLUB_KEY, { num, name: club.textContent.trim() });
 }
 
-function personalCard(data, athleteId, anchor) {
+function personalCard(data, athleteId, anchor, { focus = false } = {}) {
   document.querySelector('#pes-me-wrap')?.remove();
   const p = PES.personalStats(data, athleteId);
   if (!p) return false;
@@ -452,7 +474,7 @@ function personalCard(data, athleteId, anchor) {
 
   const wrap = document.createElement('div');
   wrap.id = 'pes-me-wrap';
-  const card = PES.createCard('pes-me');
+  const card = PES.createCard('pes-me', 'My run');
   wrap.append(card);
   anchor.after(wrap);
 
@@ -556,19 +578,25 @@ function personalCard(data, athleteId, anchor) {
   const forget = PES.button('Not me – forget', async () => {
     await PES.prefs.remove(ME_KEY);
     await PES.prefs.remove(PES.CLUB_KEY);
-    wrap.remove();
-    personalPrompt(data, anchor);
+    personalPrompt(data, anchor).querySelector('input').focus();
   });
   forget.classList.add('pes-button-subtle');
 
   const toolbar = PES.addShareToolbar(card, {
     filename: `my-parkrun-${(p.event.number || 'result').replace(/\D/g, '')}.png`,
     getText: () => PES.personalText(p),
+    getAltText: () => PES.personalAltText(p),
     extras: [myYear, forget],
     // Without a chart the card is just a few numbers; not worth an image.
     share: p.minute !== null,
   });
   toolbar.classList.add('pes-toolbar-small');
+
+  // The box they were typing in has gone; take them to what replaced it.
+  if (focus) {
+    card.tabIndex = -1;
+    card.focus({ preventScroll: true });
+  }
   return true;
 }
 
@@ -581,7 +609,7 @@ function personalPrompt(data, anchor) {
 
   const wrap = document.createElement('div');
   wrap.id = 'pes-me-wrap';
-  const card = PES.createCard('pes-me');
+  const card = PES.createCard('pes-me', 'My run');
   card.classList.add('pes-me-prompt');
   wrap.append(card);
   anchor.after(wrap);
@@ -606,18 +634,27 @@ function personalPrompt(data, anchor) {
   input.setAttribute('aria-expanded', 'false');
   input.setAttribute('aria-controls', 'pes-me-options');
 
+  const popup = el('div', 'pes-me-popup');
+  popup.hidden = true;
   const list = el('ul', 'pes-me-options');
   list.id = 'pes-me-options';
   list.setAttribute('role', 'listbox');
-  list.hidden = true;
-  finder.append(input, list);
+  list.setAttribute('aria-label', 'Matching finishers');
+  // The note is on screen in the popup, and read out from a region that is
+  // always present: one that appears along with its text is often missed.
+  const note = el('p', 'pes-me-note');
+  note.setAttribute('aria-hidden', 'true');
+  const status = el('p', 'pes-sr');
+  status.setAttribute('role', 'status');
+  popup.append(list, note);
+  finder.append(input, popup, status);
   card.append(copy, finder);
 
   let matches = [];
   let active = -1;
 
   function close() {
-    list.hidden = true;
+    popup.hidden = true;
     input.setAttribute('aria-expanded', 'false');
     input.removeAttribute('aria-activedescendant');
   }
@@ -636,20 +673,25 @@ function personalPrompt(data, anchor) {
   async function choose(choice) {
     close();
     await PES.prefs.set(ME_KEY, choice.id);
-    personalCard(data, choice.id, anchor);
-    document.querySelector('#pes-me')?.scrollIntoView({ behavior: 'smooth', block: 'center' });
+    personalCard(data, choice.id, anchor, { focus: true });
+    const still = window.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    document.querySelector('#pes-me')?.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
   }
 
   function update() {
-    matches = PES.matchRunners(choices, input.value);
+    const all = PES.matchRunners(choices, input.value, Infinity);
+    matches = all.slice(0, MAX_SUGGESTIONS);
     list.replaceChildren();
     if (input.value.trim() === '') {
+      status.textContent = '';
       close();
       return;
     }
-    if (matches.length === 0) {
-      list.append(el('li', 'pes-me-option pes-me-none', 'No one by that name in these results'));
-    }
+    const more = all.length > matches.length;
+    if (all.length === 0) note.textContent = 'No one by that name in these results';
+    else note.textContent = more ? `Showing ${matches.length} of ${fmt(all.length)}, keep typing` : '';
+    note.hidden = !note.textContent;
+    status.textContent = note.textContent || `${matches.length} ${matches.length === 1 ? 'match' : 'matches'}`;
     matches.forEach((m, i) => {
       const li = el('li', 'pes-me-option');
       li.id = `pes-me-option-${i}`;
@@ -666,8 +708,9 @@ function personalPrompt(data, anchor) {
       li.addEventListener('mousemove', () => highlight(i));
       list.append(li);
     });
-    list.hidden = false;
-    input.setAttribute('aria-expanded', 'true');
+    list.hidden = matches.length === 0;
+    popup.hidden = false;
+    input.setAttribute('aria-expanded', String(matches.length > 0));
     highlight(matches.length ? 0 : -1);
   }
 
@@ -676,12 +719,12 @@ function personalPrompt(data, anchor) {
   input.addEventListener('blur', close);
   input.addEventListener('keydown', (event) => {
     if (event.key === 'ArrowDown' || event.key === 'ArrowUp') {
-      if (list.hidden) update();
+      if (popup.hidden) update();
       if (!matches.length) return;
       event.preventDefault();
       const step = event.key === 'ArrowDown' ? 1 : -1;
       highlight((active + step + matches.length) % matches.length);
-    } else if (event.key === 'Enter' && !list.hidden && matches[active]) {
+    } else if (event.key === 'Enter' && !popup.hidden && matches[active]) {
       event.preventDefault();
       choose(matches[active]);
     } else if (event.key === 'Escape') {
@@ -699,7 +742,7 @@ function createInfographicElement() {
 
   const header = document.querySelector('.Results-header');
   if (!header) return null;
-  infographic = PES.createCard('infographic');
+  infographic = PES.createCard('infographic', 'Event summary');
   infographic.innerHTML = '<code>Preparing summary...</code>';
   header.before(infographic);
   return infographic;

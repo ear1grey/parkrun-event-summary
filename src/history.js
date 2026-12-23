@@ -85,8 +85,9 @@
         labels: h.series.map((e) => `#${e.number}`),
         data: values,
         label: 'Finishers',
+        by: 'event',
         height: 220,
-        tickSize: 11,
+        tickSize: 12,
         trend,
       });
     } else {
@@ -95,6 +96,7 @@
         labels: h.perYear.map((y) => y.year),
         data: values,
         label: 'Average finishers',
+        by: 'year',
         height: 220,
         totals: true,
         tickSize: 12,
@@ -112,13 +114,12 @@
     const history = PES.extractEventHistory(document, String(window.location.href));
     if (history.events.length === 0) return;
 
-    const card = PES.createCard('pes-history');
+    const card = PES.createCard('pes-history', 'Event history summary');
     header.after(card);
 
     const years = [...new Set(history.events.map((e) => e.date.slice(0, 4)))].sort();
     const picker = document.createElement('select');
     picker.className = 'pes-size';
-    picker.title = 'Year';
     for (const value of [...years].reverse().concat('all')) {
       const option = document.createElement('option');
       option.value = value;
@@ -159,7 +160,7 @@
       filename: () => `parkrun-history-${picker.value}.png`,
       getText: () => PES.historyText(stats),
       getAltText: () => PES.historyAltText(stats),
-      extras: [trendToggle, picker],
+      extras: [trendToggle, PES.labelled('Year', picker)],
     });
     toolbar.after(PES.creditLine());
   };

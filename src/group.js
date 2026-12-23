@@ -119,9 +119,10 @@
       labels: s.howOften.map((b) => b.label),
       data: s.howOften.map((b) => b.count),
       label: 'Members',
+      by: 'parkruns here',
       height: 200,
       totals: true,
-      tickSize: 11,
+      tickSize: 12,
     });
     band.append(often);
 
@@ -129,7 +130,7 @@
       const ms = PES.ui.el('div', 'pes-panel pes-panel-milestones');
       const head = PES.ui.el('div', 'pes-panel-head-inline');
       const pair = PES.ui.el('div', 'pes-head-pair');
-      pair.append(PES.ui.el('h2', 'pes-panel-title', 'Milestone clubs'), PES.ui.el('span', 'pes-head-total', n(s.inClubs)));
+      pair.append(PES.ui.el('h3', 'pes-panel-title', 'Milestone clubs'), PES.ui.el('span', 'pes-head-total', n(s.inClubs)));
       head.append(pair, PES.ui.el('span', 'pes-panel-sub', 'Each member\'s highest milestone, counting parkruns anywhere'));
       ms.append(head);
       const chips = PES.ui.el('div', 'pes-milestone-chips');
@@ -148,7 +149,7 @@
     const stats = PES.groupStats(group, { juniors: PES.isJuniorsUrl(String(global.location.href)) });
     const table = document.querySelector('table#results') || document.querySelector('table.sortable');
 
-    const card = PES.createCard('pes-group');
+    const card = PES.createCard('pes-group', 'Club summary for this parkrun');
     table.before(card);
     build(card, stats);
 

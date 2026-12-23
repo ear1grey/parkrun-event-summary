@@ -119,11 +119,11 @@
     }
   }
 
-  // Social-media friendly sizes. "Dynamic" fills the host page width; picking a
+  // Social-media friendly sizes. "Page width" fills the host page width; picking a
   // fixed preset immediately previews that reflowed layout on cards that opt in
-  // (data-reflow="true") and locks it in until switched back to Dynamic.
+  // (data-reflow="true") and locks it in until switched back to Page width.
   const SIZES = {
-    original: { label: 'Dynamic' },
+    original: { label: 'Page width' },
     square: { label: 'Square 1080×1080', w: 1080, h: 1080, captureWidth: 920, reflowClass: 'pes-export-square' },
     portrait: { label: 'Portrait 1080×1350', w: 1080, h: 1350, captureWidth: 720, reflowClass: 'pes-export-portrait' },
     story: { label: 'Story 1080×1920', w: 1080, h: 1920, captureWidth: 680, reflowClass: 'pes-export-story' },
@@ -212,6 +212,66 @@
     return b;
   }
 
+  // A control with its name written beside it. A tooltip alone is no label.
+  PES.labelled = function labelled(text, control) {
+    const wrap = document.createElement('label');
+    wrap.className = 'pes-field';
+    const name = document.createElement('span');
+    name.textContent = text;
+    wrap.append(name, control);
+    return wrap;
+  };
+
+  function numbersTable({ caption, head, rows }) {
+    const table = document.createElement('table');
+    const title = document.createElement('caption');
+    title.textContent = caption;
+    const thead = document.createElement('thead');
+    const tbody = document.createElement('tbody');
+    const line = (cells, make) => {
+      const tr = document.createElement('tr');
+      tr.append(...cells.map(make));
+      return tr;
+    };
+    const cell = (tag, value, scope) => {
+      const node = document.createElement(tag);
+      if (scope) node.scope = scope;
+      node.textContent = String(value);
+      return node;
+    };
+    thead.append(line(head, (h) => cell('th', h, 'col')));
+    for (const row of rows) tbody.append(line(row, (v, i) => (i === 0 ? cell('th', v, 'row') : cell('td', v))));
+    table.append(title, thead, tbody);
+    return table;
+  }
+
+  // Every chart's values as real tables, for anyone who can't see the chart or
+  // hover over it. This must stay outside the card: html2canvas leaves
+  // "ignored" elements out of its clone, and inlineComputedStyles pairs nodes by
+  // position, so extra content inside a card would spoil the copied image.
+  function numbersPanel(card) {
+    const tables = () => [...card.querySelectorAll('figure')].map((fig) => fig.numbers).filter(Boolean);
+    if (tables().length === 0) return null;
+
+    const details = document.createElement('details');
+    details.className = 'pes-numbers';
+    const summary = document.createElement('summary');
+    summary.textContent = 'Show the numbers';
+    const body = document.createElement('div');
+    body.className = 'pes-numbers-body';
+    // It scrolls, and Safari only lets the keyboard scroll what can take focus.
+    body.tabIndex = 0;
+    body.setAttribute('role', 'group');
+    body.setAttribute('aria-label', 'Chart numbers');
+    details.append(summary, body);
+
+    const fill = () => { if (details.open) body.replaceChildren(...tables().map(numbersTable)); };
+    details.addEventListener('toggle', fill);
+    // Changing year or measure rebuilds the card; keep an open panel in step.
+    new MutationObserver(fill).observe(card, { childList: true });
+    return details;
+  }
+
   // Adds Copy / Download / size / text buttons after `card`, grouped by intent
   // so every action stays scannable on a single row at desktop widths.
   // options: { filename, getText, getAltText, extras: [elements], share }
@@ -219,6 +279,7 @@
   PES.addShareToolbar = function addShareToolbar(card, options) {
     const bar = document.createElement('div');
     bar.className = 'pes-toolbar';
+    bar.lang = 'en-GB';
     if (options.share === false) {
       const extraGroup = document.createElement('div');
       extraGroup.className = 'pes-toolbar-group pes-toolbar-extras';
@@ -230,7 +291,6 @@
 
     const sizeSelect = document.createElement('select');
     sizeSelect.className = 'pes-size';
-    sizeSelect.title = 'Image size';
     for (const [value, { label }] of Object.entries(SIZES)) {
       const option = document.createElement('option');
       option.value = value;
@@ -250,18 +310,50 @@
       applySizePreview(card, sizeSelect.value);
     });
 
-    const copy = button('Copy image', async (b) => {
+    // Says how each action went, aloud always and on screen when it fails.
+    const status = document.createElement('p');
+    status.className = 'pes-status';
+    status.setAttribute('role', 'status');
+    function announce(message, failed = false) {
+      status.classList.toggle('pes-status-error', failed);
+      // Cleared first, so the same message twice running is announced twice.
+      status.textContent = '';
+      setTimeout(() => { status.textContent = message; }, 50);
+    }
+    function failed(b, short, message, error) {
+      console.warn(`parkrun Event Summary: ${short}`, error);
+      flash(b, short);
+      announce(message, true);
+    }
+
+    // Making an image takes a moment; ignore further clicks until it is done.
+    let busy = false;
+    const imageAction = (action) => async (b) => {
+      if (busy) return;
+      busy = true;
+      for (const other of [copy, download]) other.setAttribute('aria-disabled', 'true');
+      announce('Preparing the image…');
+      try {
+        await action(b);
+      } finally {
+        busy = false;
+        for (const other of [copy, download]) other.removeAttribute('aria-disabled');
+      }
+    };
+
+    const copy = button('Copy image', imageAction(async (b) => {
       try {
         const blob = await renderImage(card, sizeSelect.value);
         await navigator.clipboard.write([new ClipboardItem({ 'image/png': blob })]);
         flash(b, 'Copied!');
-      } catch {
-        flash(b, 'Copy failed');
+        announce('Image copied.');
+      } catch (error) {
+        failed(b, 'Copy failed', 'Couldn’t copy the image. Try Download.', error);
       }
-    });
+    }));
     copy.classList.add('pes-button-primary');
 
-    const download = button('Download', async (b) => {
+    const download = button('Download', imageAction(async (b) => {
       try {
         const blob = await renderImage(card, sizeSelect.value);
         const url = URL.createObjectURL(blob);
@@ -270,35 +362,37 @@
         a.download = typeof options.filename === 'function' ? options.filename() : options.filename;
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
-      } catch {
-        flash(b, 'Download failed');
+        announce('Image downloaded.');
+      } catch (error) {
+        failed(b, 'Download failed', 'Couldn’t make the image. Reload the page and try again.', error);
       }
-    });
+    }));
 
-    const copyText = (getter) => async (b) => {
+    const copyText = (what, getter) => async (b) => {
       try {
         await navigator.clipboard.writeText(getter());
         flash(b, 'Copied!');
-      } catch {
-        flash(b, 'Copy failed');
+        announce(`${what} copied.`);
+      } catch (error) {
+        failed(b, 'Copy failed', 'Couldn’t copy. Your browser may be blocking clipboard access here.', error);
       }
     };
 
     const primaryGroup = document.createElement('div');
     primaryGroup.className = 'pes-toolbar-group';
-    primaryGroup.append(copy, download, sizeSelect);
+    primaryGroup.append(copy, download, PES.labelled('Image size', sizeSelect));
 
     if (options.getText || options.getAltText) {
       const sep = document.createElement('span');
       sep.className = 'pes-toolbar-sep';
       primaryGroup.append(sep);
       if (options.getText) {
-        const summaryBtn = button('Copy summary', copyText(options.getText));
+        const summaryBtn = button('Copy summary', copyText('Summary', options.getText));
         summaryBtn.classList.add('pes-button-subtle');
         primaryGroup.append(summaryBtn);
       }
       if (options.getAltText) {
-        const altBtn = button('Copy alt text', copyText(options.getAltText));
+        const altBtn = button('Copy alt text', copyText('Alt text', options.getAltText));
         altBtn.classList.add('pes-button-subtle');
         primaryGroup.append(altBtn);
       }
@@ -314,16 +408,23 @@
       bar.append(extraGroup);
     }
 
+    const numbers = numbersPanel(card);
+    if (numbers) bar.append(numbers);
+    bar.append(status);
+
     card.after(bar);
     return bar;
   };
 
   PES.button = button;
 
-  // A card container with the shared look.
-  PES.createCard = function createCard(id) {
-    const card = document.createElement('div');
+  // A card container with the shared look. `label` names the region for screen
+  // readers. The card's words are English whatever the parkrun site's language.
+  PES.createCard = function createCard(id, label = 'parkrun Event Summary') {
+    const card = document.createElement('section');
     card.id = id;
+    card.lang = 'en-GB';
+    card.setAttribute('aria-label', label);
     card.className = 'pes-card';
     return card;
   };
@@ -331,6 +432,7 @@
   PES.creditLine = function creditLine() {
     const p = document.createElement('p');
     p.className = 'pes-credit';
+    p.lang = 'en-GB';
     p.innerHTML = 'Made with the <a href="https://boakes.org/apps/parkrun-event-summary/">parkrun Event Summary</a> extension. It only reads this page; nothing is collected or sent anywhere.';
     return p;
   };
@@ -358,7 +460,7 @@
     if (id) banner.id = id;
 
     const titleWrap = uiEl('div', 'pes-banner-title');
-    titleWrap.append(uiEl('h1', null, title));
+    titleWrap.append(uiEl('h2', 'pes-card-title', title)); // the page has its own h1
     if (badge) titleWrap.append(uiEl('span', 'pes-event-num', badge));
     banner.append(titleWrap);
 
@@ -412,7 +514,7 @@
 
     const head = uiEl('div', 'pes-panel-head');
     const left = uiEl('div');
-    left.append(uiEl('h2', 'pes-panel-title', title));
+    left.append(uiEl('h3', 'pes-panel-title', title));
     if (sub) left.append(uiEl('p', 'pes-panel-sub', sub));
     head.append(left);
 
@@ -434,7 +536,7 @@
     25: { label: '25', bg: '#5B3FA6', fg: '#FFFFFF' },
     50: { label: '50', bg: '#DC2626', fg: '#FFFFFF' },
     100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
-    250: { label: '250', bg: '#169C6F', fg: '#FFFFFF' },
+    250: { label: '250', bg: '#118060', fg: '#FFFFFF' },
     500: { label: '500', bg: '#2563EB', fg: '#FFFFFF' },
     1000: { label: '1K', bg: '#EAB308', fg: '#18181B' },
   };
@@ -444,7 +546,7 @@
     21: { label: 'Marathon', sub: '21', bg: '#F97B22', fg: '#18181B' },
     50: { label: 'Ultra', sub: '50', bg: '#9333EA', fg: '#FFFFFF' },
     100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
-    250: { label: '250', bg: '#169C6F', fg: '#FFFFFF' },
+    250: { label: '250', bg: '#118060', fg: '#FFFFFF' },
   };
 
   const VOLUNTEER_CLUBS = {
@@ -465,7 +567,10 @@
     if (meta.border) chip.style.border = `1px solid ${meta.border}`;
     const lbl = uiEl('span', 'pes-chip-label', meta.label);
     if (meta.sub) lbl.append(' ', uiEl('span', 'pes-chip-sub', meta.sub));
-    chip.append(lbl, uiEl('span', 'pes-chip-count', `×${Number(count).toLocaleString('en-GB')}`));
+    const badge = uiEl('span', 'pes-chip-count', `×${Number(count).toLocaleString('en-GB')}`);
+    // Darkening the badge helps white ink but hides dark ink.
+    if (meta.fg !== '#FFFFFF') badge.style.backgroundColor = 'rgba(255, 255, 255, 0.35)';
+    chip.append(lbl, badge);
     return chip;
   }
 

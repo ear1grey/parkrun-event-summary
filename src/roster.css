@@ -35,9 +35,15 @@
     font-family: sans-serif;
     display: flex;
     flex-direction: column;
-    align-items: center;
+    align-items: flex-start;
     gap: 1em;
     padding: 1em;
+}
+
+/* Auto margins centre these while there is room. align-items: center would push
+   a page wider than the window off the left edge, where it can't be scrolled to. */
+#pr-overlay > * {
+    margin-inline: auto;
 }
 
 .pr-controls {
@@ -58,6 +64,13 @@
     gap: 0.4em;
     cursor: pointer;
     white-space: nowrap;
+}
+
+/* Both of these always sit on dark purple. */
+#pr-banner-link:focus-visible,
+.pr-controls :focus-visible {
+    outline: 3px solid #FFA300;
+    outline-offset: 3px;
 }
 
 .pr-controls select {
@@ -112,7 +125,7 @@
     margin-bottom: 0.5em;
 }
 
-.pr-sheet-header h1 {
+.pr-sheet-header h2 {
     font-size: 1.4em;
     margin: 0;
     line-height: 1.1;
@@ -185,8 +198,9 @@
     overflow-wrap: break-word;
 }
 
+/* Black, not brand orange: orange is 2:1 on white and prints as pale grey. */
 .pr-surname {
-    color: var(--pr-orange);
+    color: black;
     font-weight: bold;
 }
 
@@ -265,7 +279,7 @@
 .pr-page.pr-mode-needed {
     width: auto;
     height: auto;
-    min-width: 520px;
+    min-width: min(520px, 100%);
     max-width: 680px;
     background: none;
     box-shadow: none;
@@ -298,7 +312,7 @@
     gap: 10px;
 }
 
-#pr-needed h1 {
+#pr-needed .pes-card-title {
     margin: 0;
     font-size: 24px;
     font-weight: 800;
@@ -328,7 +342,7 @@
     display: inline-block;
     padding: 2px 8px;
     border-radius: 5px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     background-color: rgba(255, 255, 255, 0.11);
     color: rgba(255, 255, 255, 0.92);
@@ -457,8 +471,11 @@
 }
 
 @media print {
+    /* The on-screen minimum is a whole A4 page; inside the print margins that
+       overflows and adds a blank second sheet. */
     body.pr-landscape .pr-page {
         width: auto;
+        min-height: 0;
     }
 
     body.pr-landscape #pr-grid {

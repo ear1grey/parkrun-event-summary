@@ -98,6 +98,35 @@ describe('settings helpers', () => {
     expect(PES.parseEventUrl(input)).toEqual(expected);
   });
 
+  const uk = (slug) => ({ host: 'www.parkrun.org.uk', slug });
+  it.each([
+    ['portsmouthlakeside', uk('portsmouthlakeside')],
+    [' Portsmouth Lakeside ', uk('portsmouthlakeside')],
+    ['Portsmouth Lakeside parkrun', uk('portsmouthlakeside')],
+    ['/portsmouthlakeside/', uk('portsmouthlakeside')],
+    ["Queen's Park", uk('queenspark')],
+    ['St. Testville', uk('sttestville')],
+    ['Testville juniors', uk('testville-juniors')],
+    ['Testville junior parkrun', uk('testville-juniors')],
+    ['Testville Juniors parkrun', uk('testville-juniors')],
+    ['testville-juniors', uk('testville-juniors')],
+    ['parkrun.ie/testville', { host: 'www.parkrun.ie', slug: 'testville' }],
+    ['https://www.parkrun.com.au/testville/results/latestresults/', { host: 'www.parkrun.com.au', slug: 'testville' }],
+    ['parkrun.org.uk', null],
+    ['parkrun.org.uk/', null],
+    ['example.com/testville', null],
+    ['testville/results', null],
+    ['results', null],
+    ['parkrun', null],
+    ['', null],
+  ])('parseHome(%s)', (input, expected) => {
+    expect(PES.parseHome(input)).toEqual(expected);
+  });
+
+  it('never takes a bare word for a page address', () => {
+    expect(PES.parseEventUrl('testville')).toBeNull();
+  });
+
   it.each([
     ['https://www.parkrun.org.uk/portsmouthlakeside/groups/2793', 2793],
     ['https://www.parkrun.com/results/consolidatedclub/?clubNum=2793', 2793],

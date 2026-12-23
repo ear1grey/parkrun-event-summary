@@ -129,6 +129,7 @@
 
   function whereList(s) {
     const list = PES.ui.el('ol', 'pes-where-list');
+    list.setAttribute('role', 'list'); // Safari drops list semantics with list-style: none
     const max = s.events[0]?.count || 1;
     for (const e of s.events) {
       const li = PES.ui.el('li', `pes-where-row${e.home ? ' pes-where-home' : ''}`);
@@ -192,6 +193,7 @@
       });
       PES.charts.finishTimes(timesPanel, s.times.profile, {
         id: 'pes-club-times',
+        unit: 'Members',
         peak: s.times.peak,
         median: s.times.median,
         height: 190,
@@ -216,7 +218,7 @@
     const stats = PES.clubStats(report, { homeSlug: home?.slug ?? null });
 
     PES.charts.setUp();
-    const card = PES.createCard('pes-club');
+    const card = PES.createCard('pes-club', 'Where we ran');
     anchor.after(card);
     build(card, stats);
 

@@ -15,6 +15,8 @@
   </div>
 </header>
 
+<p id="status" class="sr" role="status"></p>
+
 <main>
   <section id="home">
     <h2>Your home parkrun</h2>
@@ -27,12 +29,12 @@
       <p>Set your home parkrun to get quick links to its results, history and volunteer roster.</p>
       <p id="home-here-wrap" hidden><button type="button" class="primary" id="home-here"></button></p>
       <form id="home-form">
-        <label for="home-input" id="home-label">Paste its web address</label>
+        <label for="home-input" id="home-label">Type its name (outside the UK, paste its address)</label>
         <div class="row">
-          <input id="home-input" type="text" inputmode="url" placeholder="parkrun.org.uk/portsmouthlakeside" autocomplete="off">
+          <input id="home-input" type="text" placeholder="Portsmouth Lakeside" autocomplete="off">
           <button type="submit">Save</button>
         </div>
-        <p class="error" id="home-error" hidden>That doesn't look like a parkrun event's address. Try something like parkrun.org.uk/portsmouthlakeside</p>
+        <p class="error" id="home-error" hidden>That doesn't look like a parkrun. Try its name, like Portsmouth Lakeside, or its address, like parkrun.ie/malahide</p>
       </form>
     </div>
   </section>
@@ -51,11 +53,11 @@
       <p class="actions"><button type="button" class="subtle" id="club-clear">Change club</button></p>
     </div>
     <div id="club-unset" hidden>
-      <p class="muted">Picked up from your results row when you use Find me, or paste your club's link from a results page.</p>
+      <p class="muted" id="club-hint">Picked up from your results row when you use Find me, or paste your club's link from a results page.</p>
       <form id="club-form">
         <label for="club-input">Club link or number</label>
         <div class="row">
-          <input id="club-input" type="text" autocomplete="off" placeholder="parkrun.org.uk/…/groups/1234">
+          <input id="club-input" type="text" autocomplete="off" aria-describedby="club-hint" placeholder="parkrun.org.uk/…/groups/1234">
           <button type="submit">Save</button>
         </div>
         <p class="error" id="club-error" hidden>Paste the link behind your club's name in a results table, or its number.</p>
@@ -88,6 +90,10 @@
     <p>Everything here stays in your browser on this device. The extension reads only the parkrun page you have open, never fetches other pages, and sends nothing anywhere.</p>
     <ul id="data-list"></ul>
     <p class="actions"><button type="button" class="danger" id="forget-all">Forget everything</button> <span class="ok" id="forgot" hidden>Done.</span></p>
+    <div id="forget-confirm" role="group" aria-labelledby="forget-question" hidden>
+      <p id="forget-question"><strong>Delete everything the extension has stored?</strong> This can't be undone.</p>
+      <p class="actions"><button type="button" class="danger" id="forget-yes">Delete it all</button> <button type="button" class="subtle" id="forget-no">Cancel</button></p>
+    </div>
   </section>
 </main>
 

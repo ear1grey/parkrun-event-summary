@@ -20,6 +20,7 @@
     highlight: '#FFA300',
     bar: '#60A5FA',
     muted: 'rgba(255, 255, 255, 0.22)',
+    gap: '#1C1634',
   };
   const GENDERS = ['male', 'female', 'other', 'unknown'];
   const GENDER_LABELS = { male: 'Male', female: 'Female', other: 'Other', unknown: 'No barcode' };
@@ -47,7 +48,9 @@
     displayColors: true,
   };
 
-  function figure(target, id, height, heading) {
+  // `numbers` ({ caption, head, rows }) holds the same values for the toolbar's
+  // "Show the numbers" tables; `describe` is read out in place of the picture.
+  function figure(target, id, height, { heading = null, describe, numbers = null } = {}) {
     const fig = document.createElement('figure');
     fig.id = id;
     fig.classList.add('histogram');
@@ -61,6 +64,9 @@
     canvasWrap.className = 'pes-canvas-wrap';
     canvasWrap.style.height = `${height}px`;
     const canvas = document.createElement('canvas');
+    canvas.setAttribute('role', 'img');
+    canvas.setAttribute('aria-label', `${describe}${numbers ? ' Values are under Show the numbers.' : ''}`);
+    fig.numbers = numbers;
     canvasWrap.append(canvas);
     fig.append(canvasWrap);
     target.append(fig);
@@ -160,7 +166,7 @@
     ctx.restore();
 
     ctx.save();
-    ctx.font = `700 11px ${FONT_FAMILY}`;
+    ctx.font = `700 12px ${FONT_FAMILY}`;
     const labelW = ctx.measureText(text).width;
     const pillPadX = 6;
     const pillW = labelW + pillPadX * 2;
@@ -197,7 +203,7 @@
     ctx.roundRect(pillX, pillY, pillW, pillH, 4);
     ctx.fill();
     drawText(ctx, text, pillX + pillPadX, pillY + pillH - 3, {
-      size: 11,
+      size: 12,
       color: 'rgba(255, 255, 255, 0.94)',
       align: 'left',
       baseline: 'bottom',
@@ -267,6 +273,15 @@
               const bar = chart.getDatasetMeta(d).data[i];
               if (bar?.draw && (dataset.data[i] ?? 0) > 0) bar.draw(ctx);
             });
+            // A dark gap between stacked parts, whose colours are close in lightness.
+            chart.data.datasets.forEach((dataset, d) => {
+              const bar = chart.getDatasetMeta(d).data[i];
+              const edge = bar ? Math.max(bar.y, bar.base) : b.bottom;
+              if ((dataset.data[i] ?? 0) > 0 && edge < b.bottom - 1) {
+                ctx.fillStyle = COLOURS.gap;
+                ctx.fillRect(b.left, edge - 0.75, b.right - b.left, 1.5);
+              }
+            });
             ctx.restore();
             if (opts.totals && b.total > 0) {
               const x = chart.getDatasetMeta(0).data[i].x;
@@ -287,7 +302,7 @@
 
   PES.charts.stackedBars = function stackedBars(target, opts) {
     registerPositioner();
-    const { fig, canvas } = figure(target, opts.id, opts.height ?? 195, opts.heading);
+    const { fig, canvas } = figure(target, opts.id, opts.height ?? 195, opts);
     if (opts.tile) fig.dataset.tile = opts.tile;
 
     const topPadding = opts.callout || opts.medianLine ? 28 : opts.totals ? 24 : 8;
@@ -361,12 +376,21 @@
     }
     return PES.charts.stackedBars(target, {
       id: 'agegroup-histogram',
+      describe: 'Bar chart of participants in each age group, by gender.',
+      numbers: {
+        caption: 'Participants by age group',
+        head: ['Age', ...datasets.map((d) => d.label), 'Total'],
+        rows: profile.map((b, i) => {
+          const counts = datasets.map((d) => d.data[i]);
+          return [b.label, ...counts, counts.reduce((a, c) => a + c, 0)];
+        }),
+      },
       labels: profile.map((b) => b.label),
       datasets,
       height,
       totals: true,
       autoSkip: false,
-      tickSize: (chart) => (chart.width < 320 ? 10 : 12),
+      tickSize: (chart) => (chart.width < 320 ? 10 : 12), // narrow phones only
       radius: 4,
     });
   };
@@ -379,7 +403,7 @@
     profile,
     {
       id = 'finish-times', highlightMinute = null, height = 195, peak = null, median = null, heading = null,
-      countLabel = null,
+      countLabel = null, unit = 'Finishers',
     } = {},
   ) {
     const labels = profile.map((b) => String(b.minute));
@@ -388,7 +412,7 @@
     const step = profile.length > 16 ? 5 : profile.length > 8 ? 2 : 1;
 
     const datasets = [{
-      label: 'Finishers',
+      label: unit,
       data: profile.map((b) => b.total),
       backgroundColor: profile.map((b, i) => {
         if (isPersonal) return b.minute === highlightMinute ? COLOURS.highlight : COLOURS.muted;
@@ -417,12 +441,18 @@
     return PES.charts.stackedBars(target, {
       id,
       heading,
+      describe: `Bar chart of ${unit.toLowerCase()} per minute of finish time.${isPersonal ? ` Mine is minute ${highlightMinute}.` : ''}${callout && !isPersonal ? ` ${callout.text}.` : ''}`,
+      numbers: {
+        caption: `${unit} per minute of finish time`,
+        head: ['Minute', unit],
+        rows: profile.map((b) => [`${b.minute}:00 to ${b.minute}:59${b.minute === highlightMinute ? ' (me)' : ''}`, b.total]),
+      },
       labels,
       datasets,
       height,
       radius: 2,
       autoSkip: false,
-      tickSize: 11,
+      tickSize: 12,
       tickCallback(value) {
         const min = Number(labels[value]);
         return min % step === 0 ? `${min}m` : '';
@@ -453,18 +483,27 @@
   };
 
   // A plain single-series bar chart: event history, months of the year.
+  // A null in `data` means no value: it has no bar, and the table says so.
   PES.charts.simpleBars = function simpleBars(
     target,
     {
       id, labels, data, title = null, label = null, height = 220, totals = false, tickSize = 12, colour = COLOURS.bar,
-      trend = null, totalFormat = null, tooltipCallbacks = null,
+      trend = null, totalFormat = null, tooltipCallbacks = null, by = 'group',
     },
   ) {
+    const name = label ?? title ?? 'Count';
+    const format = totalFormat ?? ((v) => Number(v).toLocaleString('en-GB'));
     return PES.charts.stackedBars(target, {
       id,
       heading: title,
+      describe: `Bar chart of ${name.toLowerCase()} by ${by}.`,
+      numbers: {
+        caption: `${name} by ${by}`,
+        head: [by[0].toUpperCase() + by.slice(1), name],
+        rows: data.map((v, i) => [[labels[i]].flat().join(', '), v === null ? 'none' : format(v, i)]),
+      },
       labels,
-      datasets: [{ label: label ?? title ?? 'Count', data, backgroundColor: colour, stack: 'all' }],
+      datasets: [{ label: name, data: data.map((v) => v ?? 0), backgroundColor: colour, stack: 'all' }],
       height,
       totals,
       tickSize,
@@ -481,10 +520,22 @@
   // `limit` is where outliers are drawn (as triangles) instead of their value.
   PES.charts.timeline = function timeline(
     target,
-    { id, points, line, height = 240, reverse = false, limit = null, format = String, tooltipLabel = null, lineLabel = 'Typical' },
+    { id, points, line, height = 240, reverse = false, limit = null, format = String, tooltipLabel = null, lineLabel = 'Typical', label = 'Value', highlightLabel = '' },
   ) {
     registerPositioner();
-    const { fig, canvas } = figure(target, id, height);
+    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
+    const dayText = (x) => {
+      const d = new Date(x);
+      return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
+    };
+    const { fig, canvas } = figure(target, id, height, {
+      describe: `Scatter chart of ${label.toLowerCase()} for ${points.length} ${points.length === 1 ? 'run' : 'runs'}, with a line for the typical ${label.toLowerCase()}.`,
+      numbers: {
+        caption: `${label} of every run`,
+        head: ['Date', label, ...(highlightLabel ? [highlightLabel] : [])],
+        rows: points.map((p) => [dayText(p.x), format(p.y), ...(highlightLabel ? [p.highlight ? 'Yes' : 'No'] : [])]),
+      },
+    });
 
     const clamp = (v) => (limit === null ? v : reverse ? Math.min(v, limit) : Math.max(v, limit));
     const ys = points.map((p) => clamp(p.y));
@@ -498,7 +549,6 @@
     const xMin = Math.min(...xs) - 10 * day;
     const xMax = Math.max(...xs) + 10 * day;
     const multiYear = new Date(xMax).getUTCFullYear() > new Date(xMin).getUTCFullYear();
-    const MONTHS = ['Jan', 'Feb', 'Mar', 'Apr', 'May', 'Jun', 'Jul', 'Aug', 'Sep', 'Oct', 'Nov', 'Dec'];
 
     const dot = (p) => (p.highlight ? COLOURS.highlight : 'rgba(96, 165, 250, 0.8)');
     fig.chart = new Chart(canvas, {
@@ -543,10 +593,7 @@
             ...TOOLTIP,
             filter: (item) => item.datasetIndex === 1,
             callbacks: {
-              title: (items) => {
-                const d = new Date(items[0]?.raw?.x);
-                return `${d.getUTCDate()} ${MONTHS[d.getUTCMonth()]} ${d.getUTCFullYear()}`;
-              },
+              title: (items) => dayText(items[0]?.raw?.x),
               label: (item) => (tooltipLabel ? tooltipLabel(item.raw) : format(item.raw.y)),
             },
           },
@@ -576,7 +623,7 @@
             ticks: {
               color: 'rgba(255, 255, 255, 0.78)',
               maxRotation: 0,
-              font: { size: 11, weight: '600', family: FONT_FAMILY },
+              font: { size: 12, weight: '600', family: FONT_FAMILY },
               callback: (value) => {
                 const d = new Date(value);
                 return multiYear ? d.getUTCFullYear() : MONTHS[d.getUTCMonth()];
@@ -592,7 +639,7 @@
             ticks: {
               color: 'rgba(255, 255, 255, 0.62)',
               maxTicksLimit: 6,
-              font: { size: 11, family: FONT_FAMILY },
+              font: { size: 12, family: FONT_FAMILY },
               callback: (value) => format(value),
             },
           },

@@ -92,13 +92,24 @@ function displayRole(role, roleStyle) {
 }
 
 
-function loadPrefs() {
-  let stored = null;
+// Up to v2.2.0 these preferences sat in the page's own localStorage, which
+// parkrun's scripts can read and "Forget everything" cannot clear. Takes any
+// such value out of the page and returns it.
+function takeLegacyPrefs() {
   try {
-    stored = JSON.parse(localStorage.getItem(PREFS_KEY));
+    const old = localStorage.getItem(PREFS_KEY);
+    localStorage.removeItem(PREFS_KEY);
+    return JSON.parse(old);
   } catch {
-    stored = null;
+    return null;
   }
+}
+
+
+async function loadPrefs() {
+  const legacy = takeLegacyPrefs();
+  const saved = await PES.prefs.get(PREFS_KEY, null);
+  const stored = saved ?? legacy;
 
   const prefs = { ...DEFAULT_PREFS, ...stored };
 
@@ -106,6 +117,7 @@ function loadPrefs() {
   if (stored && !stored.roleStyle && stored.abbreviate) prefs.roleStyle = 'short';
   delete prefs.abbreviate;
 
+  if (legacy && !saved) savePrefs(prefs);
   return prefs;
 }
 
@@ -115,11 +127,7 @@ function savePrefs(prefs) {
   // would point at the wrong event once the roster rolls on.
   const persistent = { ...prefs };
   delete persistent.dateIndex;
-  try {
-    localStorage.setItem(PREFS_KEY, JSON.stringify(persistent));
-  } catch {
-    // Storage unavailable (private browsing); preferences just won't persist.
-  }
+  PES.prefs.set(PREFS_KEY, persistent);
 }
 
 
@@ -179,6 +187,16 @@ function stillNeededText(eventName, date, needed, url) {
   }
   lines.push('', `Can you help? ${url}`);
   return lines.join('\n');
+}
+
+
+// Words for the "still needed" image: roles and counts, never names.
+function stillNeededAltText(eventName, date, needed, cancelled) {
+  const about = `Card for ${eventName}, ${date}.`;
+  if (cancelled) return `${about} No event this week.`;
+  if (needed.length === 0) return `${about} Every role is filled.`;
+  const roles = needed.map(({ role, needed: count }) => (count > 1 ? `${role} (${count})` : role));
+  return `${about} Volunteers still needed for: ${roles.join(', ')}.`;
 }
 
 
@@ -320,7 +338,7 @@ function buildSheet(roster, dateIndex, prefs) {
 
   const header = document.createElement('header');
   header.className = 'pr-sheet-header';
-  const heading = document.createElement('h1');
+  const heading = document.createElement('h2');
   heading.textContent = getEventName();
   const date = document.createElement('p');
   date.className = 'pr-date';
@@ -460,7 +478,7 @@ function fitToPage(sheet) {
 // ---- "Still needed": a name-free card to post in a volunteers' group -----------
 
 function buildNeededCard(roster, dateIndex) {
-  const card = PES.createCard('pr-needed');
+  const card = PES.createCard('pr-needed', 'Volunteers still needed');
   const dateText = roster.dates[dateIndex] ?? '';
   const needed = roster.cancelled[dateIndex] ? [] : stillNeeded(roster, dateIndex);
   const totalSlots = needed.reduce((sum, item) => sum + item.needed, 0);
@@ -509,6 +527,9 @@ function renderNeeded(page, roster, prefs) {
   PES.addShareToolbar(card, {
     filename: () => `still-needed-${(roster.dates[prefs.dateIndex] ?? '').replace(/\W+/g, '-')}.png`,
     getText: () => stillNeededText(getEventName(), roster.dates[prefs.dateIndex] ?? '', needed, url),
+    getAltText: () => stillNeededAltText(
+      getEventName(), roster.dates[prefs.dateIndex] ?? '', needed, roster.cancelled[prefs.dateIndex],
+    ),
   });
 }
 
@@ -521,16 +542,17 @@ function renderGrid(page, roster, prefs) {
 
   const header = document.createElement('header');
   header.className = 'pr-sheet-header';
-  const heading = document.createElement('h1');
+  const heading = document.createElement('h2');
   heading.textContent = getEventName();
   header.append(heading);
 
   const table = document.createElement('table');
   table.className = 'pr-grid-table';
   const headRow = document.createElement('tr');
-  headRow.append(document.createElement('th'));
+  headRow.append(document.createElement('td')); // the empty corner
   roster.dates.forEach((date, i) => {
     const th = document.createElement('th');
+    th.scope = 'col';
     th.textContent = roster.cancelled[i] ? `${date} (no event)` : date;
     headRow.append(th);
   });
@@ -541,6 +563,7 @@ function renderGrid(page, roster, prefs) {
   for (const { role, core, names } of roster.roles) {
     const tr = document.createElement('tr');
     const th = document.createElement('th');
+    th.scope = 'row';
     th.textContent = displayRole(role, prefs.roleStyle);
     th.title = role;
     if (core) th.classList.add('pr-core');
@@ -551,7 +574,10 @@ function renderGrid(page, roster, prefs) {
       else if (name) {
         const { forenames, surname } = splitName(name);
         td.textContent = `${toTitleCase(forenames)} ${toTitleCase(surname)}`.trim();
-      } else td.classList.add('pr-unfilled');
+      } else {
+        td.classList.add('pr-unfilled');
+        td.append(PES.ui.el('span', 'pes-sr', 'Unfilled'));
+      }
       tr.append(td);
     });
     tbody.append(tr);
@@ -562,6 +588,8 @@ function renderGrid(page, roster, prefs) {
 }
 
 
+// Built once per overlay. Rebuilding these on every change would drop the
+// keyboard focus of whoever is using them, so later changes only call sync().
 function createControls(roster, prefs, rerender) {
   const controls = document.createElement('div');
   controls.className = 'pr-controls';
@@ -642,25 +670,29 @@ function createControls(roster, prefs, rerender) {
   ]);
 
   const print = document.createElement('button');
+  print.type = 'button';
   print.className = 'pr-print';
   print.textContent = 'Print';
   print.addEventListener('click', () => window.print());
 
   const close = document.createElement('button');
+  close.type = 'button';
   close.className = 'pr-close';
   close.textContent = 'Close';
   close.addEventListener('click', closeOverlay);
 
   // Options that don't apply to the current view are hidden, not removed.
   const show = (el, modes) => { el.style.display = modes.includes(prefs.mode) ? '' : 'none'; };
-  show(dateWrap, ['sheet', 'needed']);
-  show(rolesWrap, ['sheet', 'grid']);
-  show(layoutWrap, ['sheet']);
-  options.forEach((el) => show(el, ['sheet']));
-  show(print, ['sheet', 'grid']);
+  function sync() {
+    show(dateWrap, ['sheet', 'needed']);
+    show(rolesWrap, ['sheet', 'grid']);
+    show(layoutWrap, ['sheet']);
+    options.forEach((el) => show(el, ['sheet']));
+    show(print, ['sheet', 'grid']);
+  }
 
   controls.append(modeWrap, dateWrap, rolesWrap, layoutWrap, ...options, print, close);
-  return controls;
+  return { controls, sync };
 }
 
 
@@ -676,11 +708,20 @@ function setPageOrientation(orientation) {
 }
 
 
+// The page behind the overlay is out of reach until it closes. Remembers only
+// what we changed, so anything parkrun itself made inert stays that way.
+let madeInert = [];
+let returnFocusTo = null;
+
 function closeOverlay() {
-  document.querySelector('#pr-overlay')?.remove();
+  const overlay = document.querySelector('#pr-overlay');
+  overlay?.remove();
+  for (const node of madeInert) node.removeAttribute('inert');
+  madeInert = [];
   document.body.classList.remove('pr-printing', 'pr-landscape');
   document.querySelector('#pr-page-orientation')?.remove();
   document.removeEventListener('keydown', onKeydown);
+  if (overlay) returnFocusTo?.focus();
 }
 
 
@@ -689,13 +730,15 @@ function onKeydown(event) {
 }
 
 
-function openOverlay() {
+async function openOverlay(event) {
   const roster = scrapeRoster();
   if (!roster || roster.dates.length === 0) return;
 
+  const opener = event?.currentTarget ?? null;
+  const prefs = await loadPrefs();
   closeOverlay();
+  returnFocusTo = opener;
 
-  const prefs = loadPrefs();
   if (typeof prefs.dateIndex !== 'number' || !roster.dates[prefs.dateIndex]) {
     // Open on the next week that is actually happening.
     prefs.dateIndex = Math.max(0, roster.cancelled.findIndex((c) => !c));
@@ -703,17 +746,17 @@ function openOverlay() {
 
   const overlay = document.createElement('div');
   overlay.id = 'pr-overlay';
+  overlay.lang = 'en-GB';
+  overlay.setAttribute('role', 'dialog');
+  overlay.setAttribute('aria-modal', 'true');
+  overlay.setAttribute('aria-label', 'Volunteer roster tools');
 
   const page = document.createElement('div');
   page.className = 'pr-page';
 
-  let controls = null;
+  const { controls, sync } = createControls(roster, prefs, rerender);
   function rerender() {
-    // Controls are rebuilt so they show only the options for this view.
-    const fresh = createControls(roster, prefs, rerender);
-    if (controls) controls.replaceWith(fresh);
-    else overlay.prepend(fresh);
-    controls = fresh;
+    sync();
 
     page.replaceChildren();
     page.className = `pr-page pr-mode-${prefs.mode}`;
@@ -730,12 +773,15 @@ function openOverlay() {
     }
   }
 
-  overlay.append(page);
+  overlay.append(controls, page);
+  madeInert = [...document.body.children].filter((node) => !node.hasAttribute('inert'));
+  for (const node of madeInert) node.setAttribute('inert', '');
   document.body.append(overlay);
   document.body.classList.add('pr-printing');
   document.addEventListener('keydown', onKeydown);
 
   rerender();
+  controls.querySelector('select').focus();
   // Re-fit if fonts finish loading after the first measurement.
   document.fonts?.ready.then(() => {
     const sheet = page.querySelector('#pr-sheet');
@@ -749,17 +795,20 @@ function addBanner() {
 
   const banner = document.createElement('div');
   banner.id = 'pr-banner';
+  banner.lang = 'en-GB';
 
   const text = document.createElement('span');
-  text.textContent = 'Print this roster, see which roles still need volunteers, or print every week at once: ';
+  text.textContent = 'Print this roster, see which roles still need volunteers, or print every week at once. ';
 
   const link = document.createElement('button');
+  link.type = 'button';
   link.id = 'pr-banner-link';
-  link.textContent = 'click here!';
+  link.textContent = 'Open roster tools';
   link.addEventListener('click', openOverlay);
 
   banner.append(text, link);
   document.body.prepend(banner);
+  loadPrefs(); // moves any old preferences out of the page straight away
 }
 
 

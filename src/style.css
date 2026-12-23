@@ -62,9 +62,13 @@
     gap: 10px;
 }
 
-.pes-card h1 {
+.pes-card .pes-card-title {
     margin: 0;
     padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
+    text-transform: none;
     font-size: 25px;
     font-weight: 800;
     line-height: 1.15;
@@ -99,7 +103,7 @@
     display: inline-block;
     padding: 2px 7px;
     border-radius: 5px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1.3;
     letter-spacing: 0.03em;
@@ -143,16 +147,16 @@
     align-items: flex-start;
     justify-content: space-between;
     gap: 6px;
-    min-height: 25px;
+    min-height: 29px;
 }
 
 .pes-card .pes-kpi > .pes-kpi-label {
-    min-height: 25px;
+    min-height: 29px;
 }
 
 .pes-card .pes-kpi-label {
     margin: 0;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     text-transform: uppercase;
     letter-spacing: 0.04em;
@@ -161,7 +165,7 @@
 }
 
 .pes-card .pes-kpi-pct {
-    font-size: 11.5px;
+    font-size: 12px;
     font-weight: 700;
     line-height: 1.2;
     font-variant-numeric: tabular-nums;
@@ -222,7 +226,7 @@
     display: flex;
     flex-wrap: wrap;
     gap: 2px 8px;
-    font-size: 11.5px;
+    font-size: 12px;
     line-height: 1.35;
     color: rgba(255, 255, 255, 0.78);
     font-variant-numeric: tabular-nums;
@@ -292,6 +296,10 @@
 
 .pes-card .pes-panel-title {
     margin: 0;
+    padding: 0;
+    border: 0;
+    background: none;
+    font-family: inherit;
     font-size: 12px;
     font-weight: 800;
     text-transform: uppercase;
@@ -302,7 +310,7 @@
 
 .pes-card .pes-panel-sub {
     margin: 2px 0 0;
-    font-size: 11.5px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.65);
     line-height: 1.3;
     font-variant-numeric: tabular-nums;
@@ -313,7 +321,7 @@
     flex-wrap: wrap;
     gap: 3px 10px;
     margin-top: 4px;
-    font-size: 11px;
+    font-size: 12px;
     color: rgba(255, 255, 255, 0.78);
 }
 
@@ -326,7 +334,7 @@
 }
 
 .pes-card .pes-mini-stat-label {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
     text-transform: uppercase;
     letter-spacing: 0.05em;
@@ -431,16 +439,15 @@
 }
 
 .pes-card .pes-chip-sub {
-    font-size: 10px;
+    font-size: 12px;
     font-weight: 600;
-    opacity: 0.82;
 }
 
 .pes-card .pes-chip-count {
     display: inline-block;
     padding: 1px 6px;
     border-radius: 999px;
-    font-size: 11px;
+    font-size: 12px;
     font-weight: 800;
     background-color: rgba(0, 0, 0, 0.24);
 }
@@ -478,7 +485,7 @@
 }
 
 .pes-card .pes-vol-lbl {
-    font-size: 11px;
+    font-size: 12px;
     line-height: 1.25;
     color: rgba(255, 255, 255, 0.68);
     margin-top: 2px;
@@ -636,7 +643,7 @@
     margin-left: 6px;
     padding: 1px 6px;
     border-radius: 5px;
-    font-size: 10.5px;
+    font-size: 12px;
     font-weight: 700;
     letter-spacing: 0.03em;
     text-transform: uppercase;
@@ -765,9 +772,9 @@
     font-family: inherit;
     color: #FFFFFF;
     background: rgba(255, 255, 255, 0.08);
-    border: 1.5px solid rgba(255, 255, 255, 0.28);
+    border: 1.5px solid rgba(255, 255, 255, 0.45);
     border-radius: 8px;
-    outline: none;
+    outline: 2px solid transparent; /* shown in forced-colors mode */
 }
 
 .pes-card input.pes-me-input::placeholder {
@@ -778,21 +785,26 @@
     border-color: #FFA300;
 }
 
-.pes-card .pes-me-options {
+.pes-card .pes-me-popup {
     position: absolute;
     z-index: 20;
     top: calc(100% + 4px);
     left: 0;
     right: 0;
-    max-height: 280px;
+    max-height: 340px; /* eight suggestions and the note below them */
     overflow-y: auto;
     margin: 0;
     padding: 4px;
-    list-style: none;
     background: #1B1535;
     border: 1px solid rgba(255, 255, 255, 0.18);
     border-radius: 8px;
     box-shadow: 0 10px 28px rgba(0, 0, 0, 0.45);
+}
+
+.pes-card .pes-me-options {
+    margin: 0;
+    padding: 0;
+    list-style: none;
 }
 
 .pes-card .pes-me-option {
@@ -826,7 +838,24 @@
     color: rgba(255, 255, 255, 0.7);
 }
 
-.pes-card .pes-me-none {
-    color: rgba(255, 255, 255, 0.7);
-    cursor: default;
+.pes-card .pes-me-note {
+    margin: 0;
+    padding: 7px 10px;
+    font-size: 13px;
+    line-height: 1.3;
+    color: rgba(255, 255, 255, 0.78);
+}
+
+/* Windows high contrast drops background colours, which these rely on. */
+@media (forced-colors: active) {
+    .pes-card .pes-prop-bar,
+    .pes-card .pes-dot,
+    .pes-card .pes-where-track {
+        forced-color-adjust: none;
+    }
+
+    .pes-card .pes-me-option[aria-selected="true"] {
+        outline: 2px solid Highlight;
+        outline-offset: -2px;
+    }
 }
