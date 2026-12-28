@@ -118,22 +118,30 @@
       option.textContent = value;
       picker.append(option);
     }
-    picker.value = thisYear;
+    picker.value = PES.openingYear(years, thisYear);
+
+    // A year with no runs has nothing to put on a poster; the card says so.
+    const saturdays = PES.pairWithPoster(card, {
+      id: 'pes-saturdays',
+      label: 'My Saturdays',
+      extras: [PES.labelled('Year', PES.twinPicker(picker, (value) => years.includes(value)))],
+    });
 
     let stats;
     const draw = () => {
       stats = PES.athleteYearStats(runs, picker.value);
       build(card, stats);
+      saturdays.show(stats.runs > 0 ? PES.saturdaysPoster(PES.saturdayStats(runs, picker.value)) : null);
     };
     picker.addEventListener('change', draw);
     draw();
 
-    const toolbar = PES.addShareToolbar(card, {
+    PES.addShareToolbar(card, {
       filename: () => `my-parkrun-${picker.value}.png`,
       getText: () => PES.yearText(stats),
       getAltText: () => PES.yearAltText(stats),
       extras: [PES.labelled('Year', picker)],
     });
-    toolbar.after(PES.creditLine());
+    saturdays.pair.after(PES.creditLine());
   };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

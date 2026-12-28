@@ -73,9 +73,10 @@
   }
 
   function resizeCharts(element) {
-    if (!global.Chart?.getChart) return;
+    element.refit?.(); // Bento gives its histogram whatever height is spare
     for (const canvas of element.querySelectorAll('canvas')) {
-      const chart = global.Chart.getChart(canvas);
+      canvas.redraw?.();
+      const chart = global.Chart?.getChart?.(canvas);
       if (chart) {
         chart.resize();
         chart.update('none');
@@ -130,9 +131,26 @@
   };
   const REFLOW_CLASSES = Object.values(SIZES).map((s) => s.reflowClass).filter(Boolean);
 
-  async function applySizePreview(card, size) {
-    if (card.dataset.reflow !== 'true') return;
+  // How tall a card must be, at the width it has, to fill the image size chosen
+  // for it exactly. Null at Page width, which can be any height.
+  const EDGE = 0.03; // the margin round a card in an image, as a share of its width
+  PES.fullHeight = function fullHeight(card) {
+    const preset = Object.values(SIZES).find((s) => s.reflowClass && card.classList.contains(s.reflowClass));
+    if (!preset) return null;
+    const edges = 2 * Math.round(preset.w * EDGE);
+    return card.offsetWidth * ((preset.h - edges) / (preset.w - edges));
+  };
+
+  async function applySizePreview(card, size = 'original') {
+    card.dataset.size = size;
     const preset = SIZES[size];
+    // A poster (posters.js) is redrawn at the new shape instead of reflowed.
+    if (card.poster) {
+      card.classList.remove(...REFLOW_CLASSES);
+      card.poster.resize(size);
+      return;
+    }
+    if (card.dataset.reflow !== 'true') return;
     card.classList.remove(...REFLOW_CLASSES);
     if (preset?.reflowClass) card.classList.add(preset.reflowClass);
     await nextFrames();
@@ -148,7 +166,7 @@
     const ctx = out.getContext('2d');
     ctx.fillStyle = background;
     ctx.fillRect(0, 0, out.width, out.height);
-    const pad = Math.round(out.width * 0.03);
+    const pad = Math.round(out.width * EDGE);
     const scale = Math.min((out.width - 2 * pad) / canvas.width, (out.height - 2 * pad) / canvas.height);
     const w = canvas.width * scale;
     const h = canvas.height * scale;
@@ -157,7 +175,14 @@
     return out;
   }
 
+  function toPng(canvas) {
+    return new Promise((resolve, reject) => {
+      canvas.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No image'))), 'image/png');
+    });
+  }
+
   async function renderImage(card, size) {
+    if (card.poster) return toPng(card.poster.toCanvas(size));
     const preset = SIZES[size];
     const wantsReflow = Boolean(preset?.reflowClass && card.dataset.reflow === 'true');
     const prevClasses = wantsReflow ? REFLOW_CLASSES.filter((c) => card.classList.contains(c)) : [];
@@ -184,10 +209,7 @@
         resizeCharts(card);
       }
     }
-    const fitted = fitToSize(canvas, size, getComputedStyle(card).backgroundColor);
-    return new Promise((resolve, reject) => {
-      fitted.toBlob((blob) => (blob ? resolve(blob) : reject(new Error('No image'))), 'image/png');
-    });
+    return toPng(fitToSize(canvas, size, getComputedStyle(card).backgroundColor));
   }
 
   PES.SIZES = SIZES;
@@ -222,7 +244,21 @@
     return wrap;
   };
 
-  function numbersTable({ caption, head, rows }) {
+  // Takes the reader to a row in parkrun's own table, and marks it until they move on.
+  PES.goToRow = function goToRow(row) {
+    if (!row) return;
+    for (const prev of document.querySelectorAll('tr.pes-found')) prev.classList.remove('pes-found');
+    const still = global.matchMedia?.('(prefers-reduced-motion: reduce)').matches;
+    row.tabIndex = -1;
+    row.classList.add('pes-found');
+    row.addEventListener('blur', () => row.classList.remove('pes-found'), { once: true });
+    row.focus({ preventScroll: true });
+    row.scrollIntoView({ behavior: still ? 'auto' : 'smooth', block: 'center' });
+  };
+
+  // `events`, if given, has the target for each row, and makes the row's
+  // name a button that goes to it: a way there without pointing at the picture.
+  function numbersTable({ caption, head, rows, events = [], goLabel = null }) {
     const table = document.createElement('table');
     const title = document.createElement('caption');
     title.textContent = caption;
@@ -240,7 +276,19 @@
       return node;
     };
     thead.append(line(head, (h) => cell('th', h, 'col')));
-    for (const row of rows) tbody.append(line(row, (v, i) => (i === 0 ? cell('th', v, 'row') : cell('td', v))));
+    rows.forEach((row, at) => {
+      const tr = line(row, (v, i) => (i === 0 ? cell('th', v, 'row') : cell('td', v)));
+      if (events[at] !== undefined && events[at] !== null) {
+        const go = document.createElement('button');
+        go.type = 'button';
+        go.className = 'pes-go';
+        go.textContent = String(row[0]);
+        go.setAttribute('aria-label', goLabel ? goLabel(events[at], row[0]) : `Go to event ${events[at]}, ${row[0]}`);
+        go.addEventListener('click', () => go.dispatchEvent(new CustomEvent('pes-go', { bubbles: true, detail: events[at] })));
+        tr.firstChild.replaceChildren(go);
+      }
+      tbody.append(tr);
+    });
     table.append(title, thead, tbody);
     return table;
   }
@@ -250,8 +298,8 @@
   // "ignored" elements out of its clone, and inlineComputedStyles pairs nodes by
   // position, so extra content inside a card would spoil the copied image.
   function numbersPanel(card) {
-    const tables = () => [...card.querySelectorAll('figure')].map((fig) => fig.numbers).filter(Boolean);
-    if (tables().length === 0) return null;
+    // A figure's `numbers` is one table, or a list of them.
+    const tables = () => [...card.querySelectorAll('figure')].flatMap((fig) => fig.numbers ?? []);
 
     const details = document.createElement('details');
     details.className = 'pes-numbers';
@@ -267,19 +315,29 @@
 
     const fill = () => { if (details.open) body.replaceChildren(...tables().map(numbersTable)); };
     details.addEventListener('toggle', fill);
-    // Changing year or measure rebuilds the card; keep an open panel in step.
-    new MutationObserver(fill).observe(card, { childList: true });
+    // Changing year or measure rebuilds the card. Keep an open panel in step,
+    // and hide it only while there is nothing to list.
+    const refresh = () => {
+      details.hidden = tables().length === 0;
+      fill();
+    };
+    new MutationObserver(refresh).observe(card, { childList: true });
+    card.addEventListener('pes-numbers', refresh); // a poster redrawn in place
+    refresh();
     return details;
   }
 
   // Adds Copy / Download / size / text buttons after `card`, grouped by intent
   // so every action stays scannable on a single row at desktop widths.
-  // options: { filename, getText, getAltText, extras: [elements], share }
+  // options: { filename, getText, getAltText, extras: [elements], share, sizes }
   // With share: false, only the extras are shown (nothing worth copying yet).
   PES.addShareToolbar = function addShareToolbar(card, options) {
     const bar = document.createElement('div');
     bar.className = 'pes-toolbar';
     bar.lang = 'en-GB';
+    // A page can have several, each with a "Copy image". Say whose this one is.
+    bar.setAttribute('role', 'group');
+    bar.setAttribute('aria-label', `${card.getAttribute('aria-label')}: copy and options`);
     if (options.share === false) {
       const extraGroup = document.createElement('div');
       extraGroup.className = 'pes-toolbar-group pes-toolbar-extras';
@@ -291,16 +349,17 @@
 
     const sizeSelect = document.createElement('select');
     sizeSelect.className = 'pes-size';
-    for (const [value, { label }] of Object.entries(SIZES)) {
+    const sizes = options.sizes ?? Object.keys(SIZES);
+    for (const value of sizes) {
       const option = document.createElement('option');
       option.value = value;
-      option.textContent = label;
+      option.textContent = SIZES[value].label;
       sizeSelect.append(option);
     }
     let userChanged = false;
     PES.prefs.get('pes-image-size', 'original').then((size) => {
       if (userChanged) return;
-      const valid = size in SIZES ? size : 'original';
+      const valid = sizes.includes(size) ? size : sizes[0];
       sizeSelect.value = valid;
       applySizePreview(card, valid);
     });
@@ -311,7 +370,7 @@
     });
 
     // Says how each action went, aloud always and on screen when it fails.
-    const status = document.createElement('p');
+    const status = document.createElement('div');
     status.className = 'pes-status';
     status.setAttribute('role', 'status');
     function announce(message, failed = false) {
@@ -359,7 +418,7 @@
         const url = URL.createObjectURL(blob);
         const a = document.createElement('a');
         a.href = url;
-        a.download = typeof options.filename === 'function' ? options.filename() : options.filename;
+        a.download = card.poster?.filename ?? (typeof options.filename === 'function' ? options.filename() : options.filename);
         a.click();
         setTimeout(() => URL.revokeObjectURL(url), 1000);
         announce('Image downloaded.');
@@ -392,7 +451,7 @@
         primaryGroup.append(summaryBtn);
       }
       if (options.getAltText) {
-        const altBtn = button('Copy alt text', copyText('Alt text', options.getAltText));
+        const altBtn = button('Copy alt text', copyText('Alt text', () => card.poster?.altText ?? options.getAltText()));
         altBtn.classList.add('pes-button-subtle');
         primaryGroup.append(altBtn);
       }
@@ -408,9 +467,7 @@
       bar.append(extraGroup);
     }
 
-    const numbers = numbersPanel(card);
-    if (numbers) bar.append(numbers);
-    bar.append(status);
+    bar.append(numbersPanel(card), status);
 
     card.after(bar);
     return bar;
@@ -430,7 +487,7 @@
   };
 
   PES.creditLine = function creditLine() {
-    const p = document.createElement('p');
+    const p = document.createElement('div');
     p.className = 'pes-credit';
     p.lang = 'en-GB';
     p.innerHTML = 'Made with the <a href="https://boakes.org/apps/parkrun-event-summary/">parkrun Event Summary</a> extension. It only reads this page; nothing is collected or sent anywhere.';
@@ -478,22 +535,22 @@
     if (badge) {
       const head = uiEl('div', 'pes-kpi-head');
       head.append(
-        uiEl('p', 'pes-kpi-label', label),
+        uiEl('div', 'pes-kpi-label', label),
         uiEl('span', `pes-kpi-pct${badgeClass ? ` ${badgeClass}` : ''}`, badge),
       );
       tile.append(head);
     } else {
-      tile.append(uiEl('p', 'pes-kpi-label', label));
+      tile.append(uiEl('div', 'pes-kpi-label', label));
     }
 
-    const val = uiEl('p', `pes-kpi-value${textValue ? ' pes-kpi-value-text' : ''}${accent ? ' pes-accent' : ''}`);
+    const val = uiEl('div', `pes-kpi-value${textValue ? ' pes-kpi-value-text' : ''}${accent ? ' pes-accent' : ''}`);
     val.append(String(value));
     if (unit) val.append(uiEl('span', 'pes-kpi-unit', unit));
     tile.append(val);
 
     if (sub) {
       const foot = uiEl('div', 'pes-kpi-foot');
-      foot.append(uiEl('p', `pes-kpi-sub${subClass ? ` ${subClass}` : ''}`, sub));
+      foot.append(uiEl('div', `pes-kpi-sub${subClass ? ` ${subClass}` : ''}`, sub));
       tile.append(foot);
     }
     return tile;
@@ -515,7 +572,7 @@
     const head = uiEl('div', 'pes-panel-head');
     const left = uiEl('div');
     left.append(uiEl('h3', 'pes-panel-title', title));
-    if (sub) left.append(uiEl('p', 'pes-panel-sub', sub));
+    if (sub) left.append(uiEl('div', 'pes-panel-sub', sub));
     head.append(left);
 
     const visibleStats = stats.filter((s) => s && s.value !== null && s.value !== undefined && s.value !== '');
@@ -532,45 +589,59 @@
   // Parkrun club shirt / wristband colours with WCAG-checked foreground ink
   // (no black text-stroke needed).
   const RUN_CLUBS = {
-    10: { label: '10', sub: 'U18', bg: '#0E7C7B', fg: '#FFFFFF' },
+    10: { label: '10', sub: 'U18', bg: '#F1F5F9', fg: '#18181B' },
     25: { label: '25', bg: '#5B3FA6', fg: '#FFFFFF' },
     50: { label: '50', bg: '#DC2626', fg: '#FFFFFF' },
     100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
+    200: { label: '200', bg: '#38BDF8', fg: '#18181B' },
     250: { label: '250', bg: '#118060', fg: '#FFFFFF' },
+    300: { label: '300', bg: '#F97316', fg: '#18181B' },
+    400: { label: '400', bg: '#881337', fg: '#FFFFFF' },
     500: { label: '500', bg: '#2563EB', fg: '#FFFFFF' },
+    600: { label: '600', bg: '#84CC16', fg: '#18181B' },
+    700: { label: '700', bg: '#1E3A8A', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
+    800: { label: '800', bg: '#A21CAF', fg: '#FFFFFF' },
+    900: { label: '900', bg: '#14532D', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
     1000: { label: '1K', bg: '#EAB308', fg: '#18181B' },
   };
 
   const JUNIOR_CLUBS = {
-    11: { label: 'Half', sub: '11', bg: '#F9C846', fg: '#18181B' },
-    21: { label: 'Marathon', sub: '21', bg: '#F97B22', fg: '#18181B' },
-    50: { label: 'Ultra', sub: '50', bg: '#9333EA', fg: '#FFFFFF' },
-    100: { label: '100', bg: '#18181B', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
-    250: { label: '250', bg: '#118060', fg: '#FFFFFF' },
+    10: { label: '10', bg: '#0E7C7B', fg: '#FFFFFF' },
+    25: { label: '25', bg: '#FDBA74', fg: '#18181B' },
+    50: { label: '50', bg: '#1E3A8A', fg: '#FFFFFF', border: 'rgba(255, 255, 255, 0.32)' },
+    75: { label: '75', bg: '#15803D', fg: '#FFFFFF' },
+    100: { label: '100', bg: '#F97316', fg: '#18181B' },
+    150: { label: '150', bg: '#F472B6', fg: '#18181B' },
+    200: { label: '200', bg: '#EAB308', fg: '#18181B' },
+    250: { label: '250', bg: '#93C5FD', fg: '#18181B' },
+    300: { label: '300', bg: '#CBD5E1', fg: '#18181B' },
   };
 
-  const VOLUNTEER_CLUBS = {
-    25: { label: 'V25', bg: '#7E22CE', fg: '#FFFFFF' },
-    50: { label: 'V50', bg: '#BE185D', fg: '#FFFFFF' },
-    100: { label: 'V100', bg: '#0F766E', fg: '#FFFFFF' },
-    250: { label: 'V250', bg: '#1D4ED8', fg: '#FFFFFF' },
-    500: { label: 'V500', bg: '#92400E', fg: '#FFFFFF' },
-    1000: { label: 'V1K', bg: '#EAB308', fg: '#18181B' },
-  };
+  // Volunteer milestone shirts share parkrun's official run milestone colours.
+  const VOLUNTEER_CLUBS = Object.fromEntries(
+    PES.VOLUNTEER_MILESTONES.map((club) => [club, { ...RUN_CLUBS[club], label: `V${RUN_CLUBS[club].label}` }]),
+  );
   PES.CLUB_STYLES = { run: RUN_CLUBS, junior: JUNIOR_CLUBS, volunteer: VOLUNTEER_CLUBS };
 
-  // A milestone club "shirt" pill with a count, e.g. [100 ×53].
+  PES.CROWD_KEY_STYLES = {
+    pb: { label: 'PB', bg: '#FFA300', fg: '#18181B' },
+    first: { label: 'First timer', bg: '#4ADE80', fg: '#18181B' },
+    unknown: { label: 'No barcode', bg: '#231C42', fg: '#F8FAFC', border: '#D5CDEE', hollow: true },
+  };
+
+  // A milestone club "shirt" pill with a count, e.g. [53× 100].
   function uiMilestoneChip(meta, count) {
     const chip = uiEl('span', 'pes-chip');
     chip.style.backgroundColor = meta.bg;
     chip.style.color = meta.fg;
-    if (meta.border) chip.style.border = `1px solid ${meta.border}`;
+    if (meta.border) chip.style.border = `${meta.hollow || meta.border === '#F8FAFC' ? '1.5px' : '1px'} solid ${meta.border}`;
     const lbl = uiEl('span', 'pes-chip-label', meta.label);
     if (meta.sub) lbl.append(' ', uiEl('span', 'pes-chip-sub', meta.sub));
-    const badge = uiEl('span', 'pes-chip-count', `×${Number(count).toLocaleString('en-GB')}`);
-    // Darkening the badge helps white ink but hides dark ink.
-    if (meta.fg !== '#FFFFFF') badge.style.backgroundColor = 'rgba(255, 255, 255, 0.35)';
-    chip.append(lbl, badge);
+    const badge = uiEl('span', 'pes-chip-count', `${Number(count).toLocaleString('en-GB')}×`);
+    // Darkening the badge helps white ink; a light dark tint keeps dark ink legible on pale chips too.
+    if (meta.hollow) badge.style.backgroundColor = 'rgba(255, 255, 255, 0.14)';
+    else if (meta.fg !== '#FFFFFF') badge.style.backgroundColor = 'rgba(0, 0, 0, 0.12)';
+    chip.append(badge, lbl);
     return chip;
   }
 

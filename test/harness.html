@@ -120,7 +120,11 @@ for (const src of entry.js) {
   await new Promise((resolve, reject) => {
     const s = document.createElement('script');
     s.src = `/${src}?t=${Date.now()}`;
-    s.onload = resolve;
+    s.onload = () => {
+      // Local distances depend on the site: add ?site=www.parkrun.ie to see another's.
+      if (src.endsWith('/core.js')) window.PES.siteHost = () => q.get('site') ?? 'www.parkrun.org.uk';
+      resolve();
+    };
     s.onerror = reject;
     document.head.append(s);
   });

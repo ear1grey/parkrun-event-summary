@@ -1,7 +1,8 @@
 // Background script (a service worker in Chrome, an event page in Firefox).
-// Its only job: keep the "Where we ran" card registered for parkrun.com club
-// reports exactly while the user has granted that optional permission. Firefox
-// drops registered scripts on update, so this re-checks on every start.
+// It has two jobs. One is to keep the "Where we ran" card registered for
+// parkrun.com club reports exactly while the user has granted that optional
+// permission. Firefox drops registered scripts on update, so this re-checks on
+// every start. The other is to leave people who update with the layout they know.
 'use strict';
 
 const CLUB_SCRIPT = {
@@ -26,7 +27,34 @@ async function syncClubScript() {
   }
 }
 
+// Results pages open in the Crowd layout unless another is saved (script.js).
+// Anyone coming from this version or earlier has only ever seen the Bento boxes,
+// so theirs is saved for them. Never raise this number: people who started on
+// Crowd have nothing saved, and would be switched.
+const LAST_WITH_BENTO_ONLY = '2.2.0';
+const LAYOUT_KEY = 'pes-layout';
+
+function isLater(version, than) {
+  const [a, b] = [version, than].map((v) => v.split('.').map(Number));
+  for (let i = 0; i < Math.max(a.length, b.length); i += 1) {
+    const gap = (a[i] ?? 0) - (b[i] ?? 0);
+    if (gap !== 0) return gap > 0;
+  }
+  return false;
+}
+
+async function keepFamiliarLayout({ reason, previousVersion = '0' }) {
+  if (reason !== 'update' || isLater(previousVersion, LAST_WITH_BENTO_ONLY)) return;
+  try {
+    const saved = await chrome.storage.local.get(LAYOUT_KEY);
+    if (!saved[LAYOUT_KEY]) await chrome.storage.local.set({ [LAYOUT_KEY]: 'bento' });
+  } catch (error) {
+    console.warn('parkrun Event Summary: could not save the layout', error);
+  }
+}
+
 chrome.runtime.onInstalled.addListener(syncClubScript);
+chrome.runtime.onInstalled.addListener(keepFamiliarLayout);
 chrome.runtime.onStartup.addListener(syncClubScript);
 chrome.permissions.onAdded.addListener(syncClubScript);
 chrome.permissions.onRemoved.addListener(syncClubScript);

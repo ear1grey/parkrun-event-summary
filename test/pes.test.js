@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest';
-import { CORE, load } from './load.js';
+import { CORE, load, openPage, read, setToday } from './load.js';
 
 const RESULTS_URL = 'https://www.parkrun.org.uk/testville/results/2026-12-12/';
 
@@ -75,7 +75,7 @@ describe.each([
   });
 
   it('summarises volunteers without keeping names', () => {
-    expect(stats.volunteers).toEqual({ count: 4, roles: 4, firstTime: 1, ranToday: 1 });
+    expect(stats.volunteers).toEqual({ count: 4, roles: 4, firstTime: 1, ranToday: 1, parkwalkers: 0 });
     expect(JSON.stringify(data)).not.toMatch(/ONE|TWO|SEVEN/);
   });
 
@@ -89,10 +89,67 @@ describe.each([
 
 describe('juniors results', () => {
   it('uses wristband milestones and 2 km', () => {
-    const { stats } = results('results-en.html', 'https://www.parkrun.org.uk/testville-juniors/results/2026-12-13/');
-    expect(Object.keys(stats.runMilestones)).toEqual(['11', '21', '50', '100', '250']);
+    const { w, stats } = results('results-en.html', 'https://www.parkrun.org.uk/testville-juniors/results/2026-12-13/');
+    expect(Object.keys(stats.runMilestones)).toEqual(['10', '25', '50', '75', '100', '150', '200', '250', '300']);
+    expect(stats.runMilestones[10]).toBe(2);
     expect(stats.runMilestones[100]).toBe(1);
     expect(stats.distanceKm).toBe(14);
+    expect(w.PES.nextMilestone(24, { juniors: true })).toBe(25);
+    expect(w.PES.nextMilestone(70, { juniors: true })).toBe(75);
+    expect(w.PES.nextMilestone(149, { juniors: true })).toBe(150);
+    expect(w.PES.nextMilestone(299, { juniors: true })).toBe(300);
+  });
+
+  it('uses junior milestones in athleteYearStats when all runs are junior parkruns', () => {
+    const { PES } = load(null, RESULTS_URL);
+    const runs = Array.from({ length: 15 }, (_, i) => ({
+      date: `2026-${String(1 + Math.floor(i / 2)).padStart(2, '0')}-${String(1 + (i % 2) * 7).padStart(2, '0')}`,
+      event: 'Testville juniors',
+      slug: 'testville-juniors',
+      time: 600,
+      juniors: true,
+      ageGrade: null,
+    }));
+    expect(PES.athleteYearStats(runs, 2026).milestones).toEqual([10]);
+  });
+});
+
+describe('every-100 milestones and volunteer progress', () => {
+  it('steps through the new 5k run and volunteer milestones', () => {
+    const { PES } = load(null, RESULTS_URL);
+    expect(PES.nextMilestone(199)).toBe(200);
+    expect(PES.nextMilestone(200)).toBe(250);
+    expect(PES.nextMilestone(299)).toBe(300);
+    expect(PES.nextMilestone(599)).toBe(600);
+    expect(PES.nextMilestone(899)).toBe(900);
+    expect(PES.nextMilestone(24, { volunteer: true })).toBe(25);
+    expect(PES.nextMilestone(199, { volunteer: true })).toBe(200);
+    expect(PES.nextMilestone(899, { volunteer: true })).toBe(900);
+    expect(PES.nextMilestone(1000, { volunteer: true })).toBeNull();
+  });
+
+  it('counts new run/volunteer milestones, volunteers one away, and parkwalkers', () => {
+    const { PES } = load(null, RESULTS_URL);
+    const stats = PES.resultsStats({
+      event: { name: 'Testville parkrun', number: '#500', date: '19/12/2026', juniors: false },
+      finishers: [
+        { athleteId: '1', hasName: true, position: 1, gender: 'male', ageGroup: 'VM35-39', runs: 200, vols: 0, ageGrade: 70, time: 1200, pbTime: null, firstTimer: false, newPB: false },
+        { athleteId: '2', hasName: true, position: 2, gender: 'female', ageGroup: 'VW40-44', runs: 299, vols: 0, ageGrade: 65, time: 1400, pbTime: null, firstTimer: false, newPB: false },
+        { athleteId: '3', hasName: true, position: 3, gender: 'male', ageGroup: 'VM50-54', runs: 700, vols: 0, ageGrade: 60, time: 1500, pbTime: null, firstTimer: false, newPB: false },
+      ],
+      volunteers: [
+        { roles: ['Run Director'], credits: 300, ranToday: false },
+        { roles: ['parkwalker'], credits: 199, ranToday: true },
+        { roles: ['Marshal'], credits: 600, ranToday: false },
+      ],
+      volunteerCount: 3,
+    });
+    expect(stats.runMilestones[200]).toBe(1);
+    expect(stats.runMilestones[700]).toBe(1);
+    expect(stats.volunteerMilestones[300]).toBe(1);
+    expect(stats.volunteerMilestones[600]).toBe(1);
+    expect(stats.milestones).toMatchObject({ run: 2, volunteer: 2, total: 4, nextWeek: 1, volunteerNextWeek: 1 });
+    expect(stats.volunteers.parkwalkers).toBe(1);
   });
 });
 
@@ -100,9 +157,10 @@ describe('personal card', () => {
   const { w, data } = results('results-en.html');
   it('describes one runner by ID, without their name', () => {
     const p = w.PES.personalStats(data, '1003');
-    expect(p).toMatchObject({ position: 3, genderPosition: 2, genderTotal: 3, ageGroupTotal: 1, runsToNext: 15, nextMilestone: 25 });
+    expect(p).toMatchObject({ position: 3, genderPosition: 2, genderTotal: 3, ageGroupTotal: 1, runsToNext: 15, nextMilestone: 25, vols: 0, nextVolunteerMilestone: null, volsToNext: null });
     expect(p.pb).toEqual({ kind: 'gap', seconds: 48, pbTime: 1142 });
     expect(JSON.stringify(p)).not.toMatch(/Charlie|THREE/);
+    expect(w.PES.personalStats(data, '1005')).toMatchObject({ vols: 40, nextVolunteerMilestone: 50, volsToNext: 10 });
   });
   it('gives juniors the 10 club as their next milestone', () => {
     expect(w.PES.personalStats(data, '1002').pb).toEqual({ kind: 'new' });
@@ -118,6 +176,7 @@ describe('report and alt text', () => {
     const text = w.PES.resultsReportText(stats) + w.PES.resultsAltText(stats);
     expect(text).toContain('7 finishers and 4 volunteers');
     expect(text).toContain('4 milestones');
+    expect(text).toContain('One away from a milestone: 1 parkrunner – see you next week!');
     expect(text).not.toMatch(/Alpha|Golf|ONE/);
   });
 });
@@ -150,6 +209,89 @@ describe('event history', () => {
       { year: '2025', events: 2, averageFinishers: 290 },
       { year: '2026', events: 2, averageFinishers: 319 },
     ]);
+  });
+});
+
+describe('distances in the copied summaries', () => {
+  it('compares the total with something known, at 5 km or 2 km each', () => {
+    const { PES } = load(null, 'https://www.parkrun.org.uk/testville/results/eventhistory/');
+    const events = [{ number: 1, date: '2026-01-03', finishers: 400, volunteers: 20 }];
+    const text = (juniors) => PES.historyText(PES.historyStats({ name: 'T', juniors, events }, 2026));
+    expect(text(false)).toContain('Together that’s 2,000 km, or 10 laps of the M25.');
+    expect(text(true)).toContain('Together that’s 800 km, or 4 laps of the M25.');
+    const runs = Array.from({ length: 40 }, (_, i) => ({ date: `2026-0${1 + (i % 9)}-0${1 + (i % 7)}`, event: 'T', slug: 't', time: 1500, juniors: false, ageGrade: null }));
+    expect(PES.yearText(PES.athleteYearStats(runs, 2026))).toContain('200 km, or more than a lap of the M25.');
+  });
+});
+
+describe('record weeks in the event history bars', () => {
+  const crowds = { 1: 200, 2: 150, 10: 210, 11: 215, 60: 190, 70: 300, 120: 299 };
+  const url = 'https://www.parkrun.org.uk/testville/results/eventhistory/';
+  const openHistory = () => openPage('eventhistory.html', url, {
+    before(w) {
+      const row = w.document.querySelector('tr[data-parkrun]');
+      const rows = Array.from({ length: 150 }, (_, i) => {
+        const next = row.cloneNode(true);
+        const date = new Date(Date.parse('2024-01-06') + i * 7 * 86400000).toISOString().slice(0, 10);
+        Object.assign(next.dataset, { parkrun: i + 1, date, finishers: crowds[i + 1] ?? 100 });
+        return next;
+      });
+      row.parentElement.replaceChildren(...rows);
+      setToday(w, 2026, 11, 20);
+    },
+  });
+  const bars = (w) => [w.document.querySelector('#pes-history-chart').chart.config.data.datasets[0].backgroundColor].flat();
+  const chooseYear = (w, value) => {
+    const select = [...w.document.querySelectorAll('#pes-history ~ .pes-toolbar select')].find((s) => s.querySelector(`[value="${value}"]`));
+    select.value = value;
+    select.dispatchEvent(new w.Event('change'));
+  };
+
+  it('picks out each week that broke the record, but not the first event', async () => {
+    const w = await openHistory();
+    const { highlight } = w.PES.charts.COLOURS;
+    const lit = () => bars(w).flatMap((c, i) => (c === highlight ? [i] : []));
+
+    expect(lit()).toEqual([]); // 2026 has a 299, one short of the record
+    chooseYear(w, '2025');
+    expect(lit()).toEqual([17]); // event 70 is the 18th of 2025
+    chooseYear(w, '2024');
+    expect(lit()).toEqual([9, 10]);
+    chooseYear(w, 'all');
+    expect(bars(w)).not.toContain(highlight); // those bars are averages
+  });
+
+  it('says so in words too', async () => {
+    const w = await openHistory();
+    chooseYear(w, '2025');
+    const card = w.document.querySelector('#pes-history');
+    expect(card.textContent).toContain('new record highlighted');
+    const figure = card.querySelector('#pes-history-chart');
+    expect(figure.querySelector('canvas').getAttribute('aria-label')).toContain('Record: 300 at #70.');
+    expect(figure.numbers.rows.filter((r) => /record/.test(r[1]))).toEqual([['#70', '300, a new record']]);
+    const history = w.PES.extractEventHistory(w.document, url);
+    expect(w.PES.historyAltText(w.PES.historyStats(history, 2024))).toContain('It highlights 2 new attendance records.');
+    expect(w.PES.historyAltText(w.PES.historyStats(history, 2025))).toContain('It highlights 1 new attendance record.');
+    expect(w.PES.historyAltText(w.PES.historyStats(history, 2026))).not.toContain('highlights');
+    expect(w.PES.historyAltText(w.PES.historyStats(history, null))).not.toContain('highlights');
+    chooseYear(w, '2024');
+    expect(card.querySelector('canvas').getAttribute('aria-label')).toContain('New record: 215 at #11.');
+    chooseYear(w, '2026');
+    expect(card.textContent).not.toContain('highlighted');
+  });
+});
+
+describe('how a parkrun is spoken of', () => {
+  it('is "our" or "the", never "its"', () => {
+    const url = 'https://www.parkrun.org.uk/testville/results/eventhistory/';
+    const { PES, document } = load('eventhistory.html', url);
+    const history = PES.extractEventHistory(document, url);
+    for (const year of [2025, 2026, null]) {
+      const h = PES.historyStats(history, year);
+      expect(`${PES.historyText(h)} ${PES.historyAltText(h)}`).not.toMatch(/\bits\b/i);
+    }
+    const settings = (read('src/settings/settings.html') + read('src/settings/settings.js')).replace(/^\s*\/\/.*$/gm, '');
+    expect(settings).not.toMatch(/\bits (name|address|results)\b/i);
   });
 });
 

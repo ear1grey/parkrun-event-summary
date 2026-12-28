@@ -11,23 +11,34 @@ A browser extension for parkrun participants and Run Directors that adds shareab
 Install the extension and visit the parkrun website — the relevant summary or toolbar is added automatically to the page you have open.
 
 ### Results pages (latest or any past event)
-- **Event infographic**: participants, PBs, first timers, volunteers, combined distance, age profile, finish times (with peak and median callouts), and run *and* volunteer milestones — including junior parkrun 2K wristband milestones on `-juniors/` pages.
-- **Copy image** or **Download** as PNG, at its page width or live-previewed and reflowed for social media: Square (`1:1`), Portrait (`4:5`), or Story (`9:16`).
+- **Two layouts**, for the event and for **My run**. Pick one from the **Layout** menu under either; both change, and your choice is remembered. New installs start on Crowd; if you had the extension before layouts, you stay on Bento until you choose.
+  - **Crowd**: one picture built round the finish times, with a mark for every finisher. PBs and first timers are picked out, people without a barcode are hollow, and the first, median, busiest and last times are called out. Boxes give the ages, milestones, the volunteers in their own vest colours, and the totals. It leads with the morning's best news, and compares the distance everyone covered with one people know: "9 laps of the M25" in the UK, "8 laps of the Ring of Kerry" in Ireland. It arranges itself: it tries every arrangement and keeps the one that wastes least space, so 24 finishers and 1,250 both fill the frame, and extra facts appear where there is room.
+  - **Bento**: a box for each thing: participants, PBs, first timers, volunteers, distance, age profile, milestones and the volunteer team, round the same histogram as Crowd in a box of its own. The histogram takes up any slack, so each image size is filled exactly.
+- Both count run *and* volunteer milestones, and junior parkrun wristbands on `-juniors/` pages. **Sections** switches any part off, and the rest spreads out.
+- **Copy image** or **Download** as PNG, at its page width or redrawn for social media: Square (`1:1`), Portrait (`4:5`), or Story (`9:16`).
 - **Copy summary** (ready-to-post paragraph for Facebook or WhatsApp) and **Copy alt text** (accessible image description).
-- **Show the numbers**: every chart's values as tables.
-- **Sections**: show or hide individual panels; your choices are remembered automatically.
-- **Find me / My run**: start typing your name in the **Find me** box in the compact **My run** bar below the infographic and pick yourself from the suggestions (taken from this page's results; only your parkrunner ID is kept). Every results page that includes you then gets a personal **My run** card showing your positions, age-group rank, PB gap, runs to your next milestone, where you finished on the finish-time chart, and a direct link to **My parkrun year**.
+- **Show the numbers**: everything in the picture as tables, plus details there isn't room to draw.
+- **Sections**: show or hide individual panels; including the crowd; your choices are remembered automatically.
+- **Find me / My run**: start typing your name in the **Find me** box in the compact **My run** bar below the infographic and pick yourself from the suggestions (taken from this page's results; only your parkrunner ID is kept). Every results page that includes you then gets a personal **My run** picture: you, ringed in the crowd, with your time and PB gap, positions, age-group rank, age grade and runs to your next milestone, and a direct link to **My parkrun year**.
 
 For example, open the [Portsmouth Lakeside latest results](https://www.parkrun.org.uk/portsmouthlakeside/results/latestresults/) and the infographic appears at the top of the results page.
 
 ### Event history pages (`/results/eventhistory/`)
-A shareable "year in numbers" or all-time card for the event, including attendance over time, an optional linear trend line, biggest turnout, fastest first finishers, and how many events remain until the next milestone event number.
+A shareable "year in numbers" or all-time card for the event, including attendance over time with new records highlighted, an optional linear trend line, biggest turnout, fastest first finishers, and how many events remain until the next milestone event number.
+
+Beside it, **Tree rings** is a poster of the event's whole life: one ring a year, with the months named round the edge, every finisher taking up the same area, the latest ring growing week by week, a white dot each time the attendance record was broken, and a headline picked from the event's history. **All time** says how far everyone has gone together, such as "to the Moon and over halfway back". Drag **Wind back** to peel the rings away one event at a time, back to the end of the first year; the picture you copy is the moment you stopped at. Click a white dot while its label is showing to go to that week in the table below. It needs about two years of events.
 
 ### Your parkrunner page (`/parkrunner/<id>/all/`)
 **My parkrun year**: an annual summary covering runs, events, new events, distance, fastest time, course PBs, longest weekly streak, milestones, and runs per month.
 
+Beside it, **My Saturdays** is a poster with a circle for every parkrun, coloured for home, new places and places you've been before, with your course PBs starred and your total time on the course.
+
+Through January, this and the event history card open on the year just finished.
+
 ### Your page at one event (`/<event>/parkrunner/<id>/`)
 **My runs at <event>**: runs there, fastest and typical times, course PBs and best age grade, plus a trend of every run (time or age grade, with a rolling typical line), your best each year, and how your finish times spread.
+
+With 10 or more runs there, you also get **Every run**, a poster with one line for each, clockwise from your first. Longer is faster, and the scale is printed on the picture.
 
 ### Future roster pages (`/futureroster/`), for Run Directors
 - **Print sheet**: formats one week's roster onto a single A4 page with check boxes for event day.
@@ -44,7 +55,7 @@ These reports are on parkrun.com rather than a country site, so this is off unti
 
 ### Settings and toolbar button
 Click the extension's toolbar button (or open its options) to:
-- set your **home parkrun** (type its name if it's in the UK, paste its address if not, or use the parkrun page you're on) and get quick links to its latest results, event history and future roster;
+- set your **home parkrun** (type the name if you're in the UK, paste the address if not, or use the parkrun page you're on) and get quick links to the latest results, event history and future roster;
 - open **My parkrun year** once you've used **Find me**;
 - link to your **club's weekly report** (picked up from your results row by Find me, or paste your club's link), and switch on **Where we ran**;
 - see everything the extension has stored, and **forget everything** in one click.
@@ -54,7 +65,7 @@ Click the extension's toolbar button (or open its options) to:
 - The extension reads only the parkrun page you have open. It never fetches other pages, never contacts any external server, and collects nothing.
 - Summaries and infographics use aggregated counts, times, and percentages. **Images and copied text never contain anyone's name.**
 - Only these are saved, locally on your device:
-  - display preferences (hidden infographic sections, preferred image size, event history trend line toggle, and printable roster options);
+  - display preferences (layout, hidden infographic sections, preferred image size, event history trend line toggle, and printable roster options);
   - your own parkrunner ID and your club's name and number, only if you use **Find me** (**Not me – forget** deletes both);
   - your home parkrun's address and name, and your club, only if you set them in settings.
 - Settings shows all of this and has a **Forget everything** button.

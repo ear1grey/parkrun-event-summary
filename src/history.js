@@ -62,7 +62,13 @@
     // Band 3: Recessed Bento chart box inside the parent card.
     const values = h.year ? h.series.map((e) => e.finishers) : h.perYear.map((y) => y.averageFinishers);
     const trend = showTrend ? PES.linearTrend(values) : null;
-    const baseSub = h.year ? `Weekly turnout in ${h.year}` : 'Annual attendance trend';
+    // Weeks that broke the attendance record, biggest first.
+    const broke = h.year ? h.series.flatMap((e, index) => (e.record ? [{ ...e, index }] : [])).sort((a, b) => b.finishers - a.finishers) : [];
+    const best = broke[0] && `${broke[0].number === h.allTimeBiggest.number ? 'Record' : 'New record'}: ${n(broke[0].finishers)}`;
+    const baseSub = [
+      h.year ? `Weekly turnout in ${h.year}` : 'Annual attendance trend',
+      broke.length && `new ${broke.length === 1 ? 'record' : 'records'} highlighted`,
+    ].filter(Boolean).join(' · ');
     const chartSub = trend
       ? `${baseSub} · trend ${n(Math.round(trend.start))} → ${n(Math.round(trend.end))}`
       : baseSub;
@@ -86,6 +92,8 @@
         data: values,
         label: 'Finishers',
         by: 'event',
+        marks: broke.map((e, i) => ({ index: e.index, text: i === 0 ? best : n(e.finishers), note: 'a new record' })),
+        detail: best ? `${best} at #${broke[0].number}.` : '',
         height: 220,
         tickSize: 12,
         trend,
@@ -108,6 +116,92 @@
     card.append(chartBand);
   }
 
+  // Winds the tree rings back, one event at a time, from the latest to the end
+  // of the first year. While it moves, the rings that are left stay put, so they
+  // look like layers coming off. When it stops, the picture grows to fill the
+  // frame, as it will be copied. `show(poster, view)` draws one.
+  function ringSlider(history, show) {
+    const { events } = history;
+    const full = PES.ringStats(history);
+    const last = events.length;
+    const slider = document.createElement('input');
+    slider.type = 'range';
+    slider.min = String(events.filter((e) => e.date.startsWith(events[0].date.slice(0, 4))).length);
+    slider.max = String(last);
+    slider.value = String(last);
+    const where = PES.ui.el('span', 'pes-slider-where');
+    where.setAttribute('aria-hidden', 'true'); // the slider says it itself
+    const field = PES.labelled('Wind back', slider);
+    field.classList.add('pes-slider');
+    field.append(where);
+
+    let poster;
+    let fit = 1;
+    let target = 1;
+    let frame = 0;
+    let then = 0;
+    let timer = 0;
+    const still = () => Boolean(global.matchMedia?.('(prefers-reduced-motion: reduce)').matches);
+
+    // One loop draws every change, so fast dragging never queues up work.
+    function tick(now) {
+      const step = still() ? 1 : (now - then) / 280;
+      then = now;
+      fit = target > fit ? Math.min(target, fit + step) : Math.max(target, fit - step);
+      const arrived = fit === target;
+      show(poster, { fit: fit * fit * (3 - 2 * fit), settled: arrived && target === 1 });
+      frame = arrived ? 0 : requestAnimationFrame(tick);
+    }
+    function redraw() {
+      if (frame) return;
+      then = performance.now();
+      frame = requestAnimationFrame(tick);
+    }
+
+    function goTo(until) {
+      const event = until?.date ? until : events.filter((e) => !until || e.date.slice(0, 4) <= String(until)).at(-1);
+      slider.value = String(events.indexOf(event) + 1);
+      const words = `Event ${n(event.number)}, ${PES.formatDate(event.date)}`;
+      slider.setAttribute('aria-valuetext', words);
+      where.textContent = words;
+      poster = PES.ringsPoster(PES.ringStats(history, until), full);
+    }
+
+    slider.addEventListener('input', () => {
+      clearTimeout(timer);
+      goTo(events[Number(slider.value) - 1]);
+      target = 0;
+      redraw();
+    });
+    slider.addEventListener('change', () => {
+      clearTimeout(timer);
+      timer = setTimeout(() => {
+        target = 1;
+        redraw();
+      }, 700);
+    });
+
+    return {
+      field,
+      // Straight to a year, or all time, without the show.
+      jump(year) {
+        clearTimeout(timer);
+        cancelAnimationFrame(frame);
+        frame = 0;
+        fit = 1;
+        target = 1;
+        goTo(year);
+        show(poster);
+      },
+    };
+  }
+
+  // Takes the reader to an event's row in parkrun's own table, and marks it
+  // until they move on.
+  function goToEvent(number) {
+    PES.goToRow(document.querySelector(`tr[data-parkrun="${number}"]`));
+  }
+
   PES.renderHistory = function renderHistory() {
     const header = document.querySelector('.Results-header');
     if (!header) return;
@@ -126,7 +220,7 @@
       option.textContent = value === 'all' ? 'All time' : value;
       picker.append(option);
     }
-    picker.value = years.at(-1);
+    picker.value = PES.openingYear(years, years.at(-1));
 
     const trendToggle = document.createElement('label');
     trendToggle.className = 'pes-button pes-button-subtle pes-toggle';
@@ -134,11 +228,19 @@
     trendInput.type = 'checkbox';
     trendToggle.append(trendInput, 'Trend line');
 
+    // Tree rings need a couple of years behind them, so a young event has none.
+    let rings = null;
+    const windBack = PES.hasRings(history) ? ringSlider(history, (poster, view) => rings.show(poster, view)) : null;
+    if (windBack) rings = PES.pairWithPoster(card, { id: 'pes-rings', label: 'Tree rings', lead: windBack.field });
+    rings?.pair.addEventListener('pes-go', (event) => goToEvent(event.detail));
+
     let stats;
     const draw = () => {
-      stats = PES.historyStats(history, picker.value === 'all' ? null : Number(picker.value));
+      const year = picker.value === 'all' ? null : Number(picker.value);
+      stats = PES.historyStats(history, year);
       build(card, stats, { showTrend: trendInput.checked });
     };
+    const drawRings = () => windBack?.jump(picker.value === 'all' ? null : picker.value);
 
     let userToggledTrend = false;
     PES.prefs.get(TREND_KEY, false).then((saved) => {
@@ -153,15 +255,22 @@
       draw();
     });
 
-    picker.addEventListener('change', draw);
+    picker.addEventListener('change', () => {
+      draw();
+      drawRings();
+    });
     draw();
+    drawRings();
 
     const toolbar = PES.addShareToolbar(card, {
       filename: () => `parkrun-history-${picker.value}.png`,
       getText: () => PES.historyText(stats),
       getAltText: () => PES.historyAltText(stats),
-      extras: [trendToggle, PES.labelled('Year', picker)],
+      extras: [
+        trendToggle,
+        PES.labelled('Year', picker),
+      ],
     });
-    toolbar.after(PES.creditLine());
+    (rings?.pair ?? toolbar).after(PES.creditLine());
   };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

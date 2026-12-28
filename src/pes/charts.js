@@ -139,6 +139,24 @@
     return { left: x - half, right: x + half, top: y - 13, bottom: y + 2 };
   }
 
+  // Words above picked-out bars, most important first. One that would touch
+  // words already there is left out; its bar still stands out by colour.
+  function drawMarks(chart, marks) {
+    const taken = [];
+    for (const { index, text } of marks) {
+      const b = stackBounds(chart, index);
+      if (!b.ok) continue;
+      chart.ctx.font = `700 12px ${FONT_FAMILY}`;
+      const half = chart.ctx.measureText(text).width / 2 + 4;
+      const middle = Math.min(Math.max((b.left + b.right) / 2, chart.chartArea.left + half), chart.chartArea.right - half);
+      const y = Math.max(b.top - 7, 15);
+      const box = { left: middle - half, right: middle + half, top: y - 14, bottom: y + 2 };
+      if (taken.some((t) => box.left < t.right && box.right > t.left && box.top < t.bottom && box.bottom > t.top)) continue;
+      drawText(chart.ctx, text, middle, y, { size: 12, color: COLOURS.highlight });
+      taken.push(box);
+    }
+  }
+
   // Draws a subtle dashed vertical line at the median minute, placing its
   // pill clear of both chart edges and any peak callout box.
   function drawMedianLine(chart, { position, text }, calloutBox) {
@@ -154,7 +172,9 @@
     const x = x0 + (x1 - x0) * frac;
 
     const { ctx, chartArea } = chart;
-    const lineTop = chartArea.top + 6;
+    // Start under the callout's words if the line would run through them.
+    const under = calloutBox && x > calloutBox.left - 4 && x < calloutBox.right + 4;
+    const lineTop = under ? Math.max(chartArea.top, calloutBox.bottom) + 6 : chartArea.top + 6;
     ctx.save();
     ctx.strokeStyle = 'rgba(255, 255, 255, 0.52)';
     ctx.lineWidth = 1.25;
@@ -290,6 +310,7 @@
             }
           }
           if (opts.trend) drawTrendLine(chart, opts.trend);
+          if (opts.marks) drawMarks(chart, opts.marks);
           const calloutBox = opts.callout ? drawCallout(chart, opts.callout) : null;
           if (opts.medianLine) drawMedianLine(chart, opts.medianLine, calloutBox);
           return false;
@@ -305,7 +326,7 @@
     const { fig, canvas } = figure(target, opts.id, opts.height ?? 195, opts);
     if (opts.tile) fig.dataset.tile = opts.tile;
 
-    const topPadding = opts.callout || opts.medianLine ? 28 : opts.totals ? 24 : 8;
+    const topPadding = opts.callout || opts.medianLine || opts.marks?.length ? 28 : opts.totals ? 24 : 8;
     const tooltip = opts.tooltipCallbacks
       ? { ...TOOLTIP, callbacks: opts.tooltipCallbacks }
       : TOOLTIP;
@@ -402,20 +423,18 @@
     target,
     profile,
     {
-      id = 'finish-times', highlightMinute = null, height = 195, peak = null, median = null, heading = null,
+      id = 'finish-times', height = 195, peak = null, median = null, heading = null,
       countLabel = null, unit = 'Finishers',
     } = {},
   ) {
     const labels = profile.map((b) => String(b.minute));
     const peakIndex = peak && peak.total > 0 ? profile.findIndex((b) => b.minute === peak.minute) : -1;
-    const isPersonal = highlightMinute !== null;
     const step = profile.length > 16 ? 5 : profile.length > 8 ? 2 : 1;
 
     const datasets = [{
       label: unit,
       data: profile.map((b) => b.total),
       backgroundColor: profile.map((b, i) => {
-        if (isPersonal) return b.minute === highlightMinute ? COLOURS.highlight : COLOURS.muted;
         return i === peakIndex ? COLOURS.highlight : 'rgba(96, 165, 250, 0.85)';
       }),
       stack: 'all',
@@ -424,15 +443,12 @@
     }];
 
     let callout = null;
-    if (isPersonal) {
-      const meIndex = profile.findIndex((b) => b.minute === highlightMinute);
-      if (meIndex >= 0) callout = { index: meIndex, text: 'Me' };
-    } else if (peakIndex >= 0) {
+    if (peakIndex >= 0) {
       callout = { index: peakIndex, text: `Peak: ${peak.total} at ${peak.minute} ${peak.minute === 1 ? 'min' : 'mins'}` };
     }
 
     let medianLine = null;
-    if (!isPersonal && median !== null && profile.length >= 2) {
+    if (median !== null && profile.length >= 2) {
       const firstMin = profile[0].minute;
       const position = (median / 60) - firstMin;
       medianLine = { position, text: `Median ${PES.formatTime(median)}`, peakIndex };
@@ -441,11 +457,11 @@
     return PES.charts.stackedBars(target, {
       id,
       heading,
-      describe: `Bar chart of ${unit.toLowerCase()} per minute of finish time.${isPersonal ? ` Mine is minute ${highlightMinute}.` : ''}${callout && !isPersonal ? ` ${callout.text}.` : ''}`,
+      describe: `Bar chart of ${unit.toLowerCase()} per minute of finish time.${callout ? ` ${callout.text}.` : ''}`,
       numbers: {
         caption: `${unit} per minute of finish time`,
         head: ['Minute', unit],
-        rows: profile.map((b) => [`${b.minute}:00 to ${b.minute}:59${b.minute === highlightMinute ? ' (me)' : ''}`, b.total]),
+        rows: profile.map((b) => [`${b.minute}:00 to ${b.minute}:59`, b.total]),
       },
       labels,
       datasets,
@@ -474,7 +490,7 @@
             b.other && `${b.other} Other`,
             b.unknown && `${b.unknown} No barcode`,
           ].filter(Boolean);
-          return parts.length && !isPersonal
+          return parts.length
             ? `${b.total} finishers (${parts.join(', ')})`
             : `${b.total} finishers`;
         },
@@ -484,33 +500,37 @@
 
   // A plain single-series bar chart: event history, months of the year.
   // A null in `data` means no value: it has no bar, and the table says so.
+  // `marks` picks bars out: [{ index, text, note }], most important first, with
+  // `text` drawn above the bar and `note` added to the table and hover label.
   PES.charts.simpleBars = function simpleBars(
     target,
     {
       id, labels, data, title = null, label = null, height = 220, totals = false, tickSize = 12, colour = COLOURS.bar,
-      trend = null, totalFormat = null, tooltipCallbacks = null, by = 'group',
+      trend = null, totalFormat = null, tooltipCallbacks = null, by = 'group', marks = [], detail = '',
     },
   ) {
     const name = label ?? title ?? 'Count';
     const format = totalFormat ?? ((v) => Number(v).toLocaleString('en-GB'));
+    const noted = (i, words) => [words, marks.find((m) => m.index === i)?.note].filter(Boolean).join(', ');
     return PES.charts.stackedBars(target, {
       id,
       heading: title,
-      describe: `Bar chart of ${name.toLowerCase()} by ${by}.`,
+      describe: `Bar chart of ${name.toLowerCase()} by ${by}.${detail ? ` ${detail}` : ''}`,
       numbers: {
         caption: `${name} by ${by}`,
         head: [by[0].toUpperCase() + by.slice(1), name],
-        rows: data.map((v, i) => [[labels[i]].flat().join(', '), v === null ? 'none' : format(v, i)]),
+        rows: data.map((v, i) => [[labels[i]].flat().join(', '), v === null ? 'none' : noted(i, format(v, i))]),
       },
       labels,
-      datasets: [{ label: name, data: data.map((v) => v ?? 0), backgroundColor: colour, stack: 'all' }],
+      datasets: [{ label: name, data: data.map((v) => v ?? 0), backgroundColor: marks.length ? data.map((_, i) => (marks.some((m) => m.index === i) ? COLOURS.highlight : colour)) : colour, stack: 'all' }],
       height,
       totals,
       tickSize,
       radius: 3,
       trend,
+      marks,
       totalFormat,
-      tooltipCallbacks,
+      tooltipCallbacks: tooltipCallbacks ?? (marks.length ? { label: (item) => noted(item.dataIndex, `${name}: ${format(item.raw, item.dataIndex)}`) } : null),
     });
   };
 

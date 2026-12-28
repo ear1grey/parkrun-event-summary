@@ -194,6 +194,9 @@
     }
     picker.disabled = stats.medianAgeGrade === null;
 
+    const everyRun = stats.runs >= PES.MIN_RUN_LINES ? PES.pairWithPoster(card, { id: 'pes-runs', label: 'Every run' }) : null;
+    everyRun?.show(PES.runsPoster(stats, event));
+
     const draw = () => build(card, stats, event, picker.value);
     picker.addEventListener('change', draw);
     draw();
@@ -204,6 +207,6 @@
       getAltText: () => PES.eventRunnerAltText(stats, event, picker.value),
       extras: [PES.labelled('Chart', picker)],
     });
-    toolbar.after(PES.creditLine());
+    (everyRun?.pair ?? toolbar).after(PES.creditLine());
   };
 })(typeof globalThis !== 'undefined' ? globalThis : self);

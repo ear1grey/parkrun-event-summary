@@ -71,6 +71,9 @@
     return m ? Number(m[1]) : null;
   };
 
+  // Which parkrun site this is, such as "www.parkrun.org.uk".
+  PES.siteHost = () => global.location?.hostname ?? '';
+
   PES.isJuniorsUrl = function isJuniorsUrl(url) {
     return /-juniors\//.test(String(url));
   };
@@ -102,6 +105,14 @@
     return h > 0 ? `${h}:${String(m).padStart(2, '0')}:${sec}` : `${m}:${sec}`;
   };
 
+  // The year a card opens on: `usual`, except that through January it is last
+  // year, if there is one to show. That's the year people are looking back on,
+  // and the new one holds little or nothing yet.
+  PES.openingYear = function openingYear(years, usual, now = new Date()) {
+    const lastYear = String(now.getFullYear() - 1);
+    return now.getMonth() === 0 && years.includes(lastYear) ? lastYear : usual;
+  };
+
   PES.median = function median(values) {
     if (values.length === 0) return null;
     const sorted = [...values].sort((a, b) => a - b);
@@ -115,16 +126,18 @@
   };
 
   // Run milestones (parkrun's official clubs) and the junior wristbands.
-  PES.RUN_MILESTONES = [10, 25, 50, 100, 250, 500, 1000];
-  PES.JUNIOR_MILESTONES = [11, 21, 50, 100, 250];
-  PES.VOLUNTEER_MILESTONES = [25, 50, 100, 250, 500, 1000];
+  PES.RUN_MILESTONES = [10, 25, 50, 100, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000];
+  PES.JUNIOR_MILESTONES = [10, 25, 50, 75, 100, 150, 200, 250, 300];
+  PES.VOLUNTEER_MILESTONES = [25, 50, 100, 200, 250, 300, 400, 500, 600, 700, 800, 900, 1000];
 
   // The next milestone above `count`, or null beyond the last one.
   // The 10 club is for under-18s only, so adults skip it.
-  PES.nextMilestone = function nextMilestone(count, { juniors = false, junior = false } = {}) {
-    const list = juniors
-      ? PES.JUNIOR_MILESTONES
-      : PES.RUN_MILESTONES.filter((m) => m !== 10 || junior);
+  PES.nextMilestone = function nextMilestone(count, { juniors = false, junior = false, volunteer = false } = {}) {
+    const list = volunteer
+      ? PES.VOLUNTEER_MILESTONES
+      : juniors
+        ? PES.JUNIOR_MILESTONES
+        : PES.RUN_MILESTONES.filter((m) => m !== 10 || junior);
     return list.find((m) => m > count) ?? null;
   };
 

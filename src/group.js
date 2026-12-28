@@ -13,7 +13,7 @@
   const HOW_OFTEN = [[1, 1, '1'], [2, 4, '2–4'], [5, 9, '5–9'], [10, 24, '10–24'], [25, 49, '25–49'],
     [50, 99, '50–99'], [100, 249, '100–249'], [250, Infinity, '250+']];
   // Adult milestone clubs (the 10 club is for under-18s, and juniors have their own).
-  const CLUBS = [25, 50, 100, 250, 500, 1000];
+  const CLUBS = PES.RUN_MILESTONES.filter((m) => m !== 10);
 
   function text(node) {
     return node ? node.textContent.replace(/\s+/g, ' ').trim() : '';

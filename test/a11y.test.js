@@ -2,7 +2,7 @@
 import { readdirSync } from 'node:fs';
 import axe from 'axe-core';
 import { describe, expect, it } from 'vitest';
-import { openPage, openSettings, read, ROSTER_SCRIPTS, wait } from './load.js';
+import { openPage, openSettings, read, ROSTER_SCRIPTS, setToday, wait } from './load.js';
 
 const SITE = 'https://www.parkrun.org.uk/testville';
 const RESULTS = `${SITE}/results/2026-12-12/`;
@@ -13,8 +13,9 @@ const ME = 'pes-my-parkrunner-id';
 const PAGES = {
   'results and Find me': () => openPage('results-en.html', RESULTS),
   'My run': () => openPage('results-en.html', RESULTS, { store: { [ME]: '1001' } }),
+  'Bento layout': () => openPage('results-en.html', RESULTS, { store: { [ME]: '1001', 'pes-layout': 'bento' } }),
   'event history': () => openPage('eventhistory.html', `${SITE}/results/eventhistory/`),
-  'My parkrun year': () => openPage('athlete-all.html', 'https://www.parkrun.org.uk/parkrunner/1001/all/'),
+  'My parkrun year': () => openPage('athlete-all.html', 'https://www.parkrun.org.uk/parkrunner/1001/all/', { before: (w) => setToday(w, 2026, 12, 26) }),
   'My runs at one event': () => openPage('athlete-event.html', `${SITE}/parkrunner/1001/`),
   'club at a parkrun': () => openPage('groups.html', `${SITE}/groups/1234/`),
   'club report': () => openPage('consolidatedclub.html', 'https://www.parkrun.com/results/consolidatedclub/?clubNum=1234', { scripts: CLUB_SCRIPTS }),
@@ -69,7 +70,7 @@ describe.each(Object.entries(PAGES))('%s card', (name, open) => {
       tables += details.querySelectorAll('table caption').length;
       expect(details.querySelectorAll('tbody tr').length).toBeGreaterThan(0);
     }
-    expect(tables).toBe(canvases.length);
+    expect(tables).toBeGreaterThanOrEqual(canvases.length); // a poster can have several
   });
 
   it('names every picker visibly', async () => {
@@ -189,6 +190,25 @@ describe('Find me', () => {
     type(w, 'alpha');
     expect(status.textContent).toMatch(/Showing 8 of 13/);
     expect([...w.document.querySelectorAll('[role="listbox"] > *')].every((n) => n.getAttribute('role') === 'option')).toBe(true);
+  });
+});
+
+describe('parkrun\'s own styles', () => {
+  // Its pages pad every <p> by 16px, from a rule with an ID in it, which beats
+  // any class of ours. So nothing we add to its pages is a <p>.
+  const PAGES = {
+    'results': ['results-en.html', RESULTS, { store: { 'pes-my-parkrunner-id': '1001' } }],
+    'results before Find me': ['results-en.html', RESULTS],
+    'Bento layout': ['results-en.html', RESULTS, { store: { 'pes-my-parkrunner-id': '1001', 'pes-layout': 'bento' } }],
+    'history': ['eventhistory.html', `${SITE}/results/eventhistory/`],
+    'my year': ['athlete-all.html', 'https://www.parkrun.org.uk/parkrunner/1001/all/'],
+    'my runs here': ['athlete-event.html', `${SITE}/parkrunner/1001/`],
+  };
+  it.each(Object.keys(PAGES))('%s: cannot stretch our cards', async (name) => {
+    const w = await openPage(...PAGES[name]);
+    const ours = [...w.document.querySelectorAll('.pes-card, .pes-toolbar, .pes-credit')];
+    expect(ours.length).toBeGreaterThan(1);
+    expect(ours.flatMap((n) => [n, ...n.querySelectorAll('*')]).filter((n) => n.tagName === 'P').map((n) => n.className)).toEqual([]);
   });
 });
 
@@ -339,14 +359,25 @@ function contrast(a, b) {
 const rule = (css, selector) => css.split(`\n${selector} {`)[1]?.split('}')[0] ?? '';
 
 describe('palette', () => {
+  it('gives a card\'s title box the spare width, so copying cannot wrap it', () => {
+    expect(rule(read('src/style.css'), '.pes-card .pes-banner-title')).toMatch(/flex: 1 1 auto/);
+  });
+
   it('keeps every milestone chip at 4.5:1, count badge included', async () => {
     const w = await openPage('results-en.html', RESULTS);
     for (const [set, clubs] of Object.entries(w.PES.CLUB_STYLES)) {
       for (const [club, { bg, fg }] of Object.entries(clubs)) {
-        const badge = over([0, 0, 0], fg === '#FFFFFF' ? 0.24 : 0, rgb(bg));
+        const badge = over([0, 0, 0], fg === '#FFFFFF' ? 0.24 : 0.12, rgb(bg));
         expect(contrast(rgb(fg), rgb(bg)), `${set} ${club}`).toBeGreaterThanOrEqual(4.5);
         expect(contrast(rgb(fg), badge), `${set} ${club} count`).toBeGreaterThanOrEqual(4.5);
       }
+    }
+    for (const [kind, { bg, fg, hollow }] of Object.entries(w.PES.CROWD_KEY_STYLES)) {
+      const badge = hollow
+        ? over([255, 255, 255], 0.14, rgb(bg))
+        : over([0, 0, 0], fg === '#FFFFFF' ? 0.24 : 0.12, rgb(bg));
+      expect(contrast(rgb(fg), rgb(bg)), `key ${kind}`).toBeGreaterThanOrEqual(4.5);
+      expect(contrast(rgb(fg), badge), `key ${kind} count`).toBeGreaterThanOrEqual(4.5);
     }
     expect(rule(read('src/style.css'), '.pes-card .pes-chip-sub')).not.toContain('opacity');
   });

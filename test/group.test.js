@@ -40,8 +40,27 @@ describe('club page at one parkrun', () => {
 
   it('puts each member under their highest milestone club', () => {
     const { stats } = group();
-    expect(stats.clubs).toEqual({ 25: 2, 50: 2, 100: 2, 250: 1, 500: 1, 1000: 1 });
+    expect(stats.clubs).toEqual({
+      25: 2, 50: 2, 100: 2, 200: 0, 250: 1, 300: 0, 400: 0, 500: 1, 600: 0, 700: 0, 800: 0, 900: 0, 1000: 1,
+    });
     expect(stats.inClubs).toBe(9);
+  });
+
+  it('buckets members into the new every-100 milestone clubs', () => {
+    const { w } = group();
+    const s = w.PES.groupStats({
+      club: 'Harriers',
+      event: 'Testville parkrun',
+      members: [
+        { here: 10, total: 220 },
+        { here: 15, total: 350 },
+        { here: 20, total: 750 },
+      ],
+    });
+    expect(s.clubs[200]).toBe(1);
+    expect(s.clubs[300]).toBe(1);
+    expect(s.clubs[700]).toBe(1);
+    expect(s.inClubs).toBe(3);
   });
 
   it('skips adult milestone clubs at junior events', () => {

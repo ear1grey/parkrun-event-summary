@@ -55,7 +55,10 @@
     border-bottom: 1px solid rgba(255, 255, 255, 0.14);
 }
 
+/* Takes the spare width, as copying pins it at a rounded one: with none to
+   spare, the event number drops onto the next line in the image. */
 .pes-card .pes-banner-title {
+    flex: 1 1 auto;
     display: flex;
     flex-wrap: wrap;
     align-items: baseline;
@@ -365,6 +368,79 @@
     color: #A78BFA;
 }
 
+/* The histogram and the ages fill whatever height their boxes have. The canvas is
+   taken out of the flow so that it can shrink again. */
+
+.pes-card .pes-crowd-figure .pes-canvas-wrap,
+.pes-card .pes-panel-age .pes-canvas-wrap {
+    position: relative;
+}
+
+.pes-card .pes-panel-age .histogram {
+    flex: 1 1 auto;
+    display: flex;
+    flex-direction: column;
+}
+
+.pes-card .pes-panel-age .pes-canvas-wrap {
+    flex: 1 1 auto;
+    height: auto !important;
+    min-height: 195px;
+}
+
+.pes-card .pes-panel-age .pes-canvas-wrap canvas,
+.pes-card .pes-crowd-figure canvas {
+    position: absolute;
+    inset: 0;
+}
+
+.pes-card .pes-band-milestones {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.pes-card .pes-band-milestones .pes-panel-milestones {
+    flex: 1 1 auto;
+}
+
+/* Bento: ages and volunteers share a row, and spread out if one of
+   them is switched off. */
+
+.pes-card .pes-band-details {
+    display: flex;
+    flex-direction: row;
+    align-items: stretch;
+    gap: 12px;
+}
+
+.pes-card .pes-band-details .pes-panel-age {
+    flex: 58 1 0;
+}
+
+.pes-card .pes-band-details .pes-panel-volunteers {
+    flex: 42 1 0;
+}
+
+/* Both fill their box from the top. */
+.pes-card .pes-band-details .pes-panel-milestones {
+    justify-content: flex-start;
+}
+
+.pes-card .pes-band-details .pes-milestone-note {
+    margin-top: auto;
+}
+
+.pes-card .pes-band-details .pes-vol-grid {
+    flex: 1 1 auto;
+}
+
+/* Two to a row, however narrow the box. */
+.pes-card .pes-band-details .pes-vol-cell {
+    min-width: 0;
+}
+
 /* Band 4: Community (Milestones + Volunteer Team) */
 
 .pes-card .pes-band-community {
@@ -429,7 +505,7 @@
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 4px 6px 4px 10px;
+    padding: 4px 10px 4px 6px;
     border-radius: 999px;
     font-size: 12px;
     font-weight: 700;
@@ -555,27 +631,39 @@
     min-width: 720px;
 }
 
-#infographic.pes-export-portrait .pes-band-kpi {
-    flex-wrap: wrap;
+/* Portrait and Story have no width to spare, and the Volunteer Team box gives the
+   number again, so its headline steps aside. */
+#infographic.pes-export-portrait .pes-kpi-repeat,
+#infographic.pes-export-story .pes-kpi-repeat {
+    display: none;
 }
 
-#infographic.pes-export-portrait .pes-kpi-participants,
-#infographic.pes-export-portrait .pes-kpi-pb,
-#infographic.pes-export-portrait .pes-kpi-first {
-    flex: 1 1 calc(33.333% - 8px);
+/* What height there is goes to the histogram, so the other boxes are snug. */
+#infographic.pes-export-portrait .pes-kpi-participants {
+    flex-grow: 1.5;
 }
 
-#infographic.pes-export-portrait .pes-kpi-volunteers,
-#infographic.pes-export-portrait .pes-kpi-distance {
-    flex: 1 1 calc(50% - 6px);
+#infographic.pes-export-portrait .pes-panel-chart .pes-panel-sub,
+#infographic.pes-export-portrait .pes-panel-head-inline .pes-panel-sub {
+    display: none;
 }
 
-#infographic.pes-export-portrait .pes-panel-age {
-    flex: 47 1 0;
+#infographic.pes-export-portrait .pes-vol-grid {
+    gap: 6px;
 }
 
-#infographic.pes-export-portrait .pes-panel-times {
-    flex: 53 1 0;
+#infographic.pes-export-portrait .pes-vol-cell {
+    padding: 4px 10px 5px;
+}
+
+/* Ages on the left, the other two stacked beside them. */
+#infographic.pes-export-portrait .pes-band-details[data-boxes="3"] {
+    display: grid;
+    grid-template-columns: minmax(0, 57fr) minmax(0, 43fr);
+}
+
+#infographic.pes-export-portrait .pes-band-details[data-boxes="3"] .pes-panel-age {
+    grid-row: span 2;
 }
 
 #infographic.pes-export-story {
@@ -587,32 +675,18 @@
     min-width: 680px;
 }
 
-#infographic.pes-export-story .pes-band-kpi {
+/* Ages across the full width, with the other two side by side under them. */
+#infographic.pes-export-story .pes-band-details {
     flex-wrap: wrap;
 }
 
-#infographic.pes-export-story .pes-kpi-participants {
+#infographic.pes-export-story .pes-band-details .pes-panel-age {
     flex: 1 1 100%;
 }
 
-#infographic.pes-export-story .pes-kpi-pb,
-#infographic.pes-export-story .pes-kpi-first,
-#infographic.pes-export-story .pes-kpi-volunteers,
-#infographic.pes-export-story .pes-kpi-distance {
+#infographic.pes-export-story .pes-band-details .pes-panel-milestones,
+#infographic.pes-export-story .pes-band-details .pes-panel-volunteers {
     flex: 1 1 calc(50% - 6px);
-}
-
-#infographic.pes-export-story .pes-band-charts,
-#infographic.pes-export-story .pes-band-community {
-    flex-direction: column;
-}
-
-#infographic.pes-export-story .pes-panel-age,
-#infographic.pes-export-story .pes-panel-times,
-#infographic.pes-export-story .pes-panel-milestones,
-#infographic.pes-export-story .pes-panel-volunteers {
-    flex: 0 0 auto;
-    width: 100%;
 }
 
 /* ---- "Where we ran" club card: ranked list of parkruns -------------------- */
@@ -693,6 +767,7 @@
     }
 
     .pes-card .pes-band-charts,
+    .pes-card .pes-band-details,
     .pes-card .pes-band-community {
         flex-direction: column;
     }
@@ -700,9 +775,34 @@
     .pes-card .pes-panel-age,
     .pes-card .pes-panel-times,
     .pes-card .pes-panel-milestones,
-    .pes-card .pes-panel-volunteers {
+    .pes-card .pes-panel-volunteers,
+    .pes-card .pes-band-details > .pes-panel {
         flex: 0 0 auto;
         width: 100%;
+    }
+}
+
+/* A phone previews an image size in one column, but copies it as designed. */
+@media (max-width: 820px) {
+    #infographic:not(.pes-export-capturing) .pes-band-details[data-boxes] {
+        display: flex;
+        flex-wrap: nowrap;
+    }
+
+    #infographic:not(.pes-export-capturing) .pes-band-details[data-boxes] > .pes-panel {
+        flex: 0 0 auto;
+    }
+
+    #infographic.pes-export-capturing .pes-band-details {
+        flex-direction: row;
+    }
+
+    #infographic.pes-export-capturing .pes-band-kpi {
+        flex-wrap: nowrap;
+    }
+
+    #infographic.pes-export-capturing .pes-kpi {
+        flex: 1 1 0;
     }
 }
 

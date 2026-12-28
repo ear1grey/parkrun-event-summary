@@ -13,9 +13,13 @@ npm run build   # makes pes.zip and pes.xpi
 
 - **This page only.** Read the parkrun page the user has open. Never fetch another, and never send anything anywhere.
 - **No names** in images, copied text, alt text or chart tables. The printed roster is the one exception.
+- **A parkrun is a community, never an "it".** Write "our" or "the": "our biggest crowd", "the latest event".
 - **Store with `PES.prefs`**, never the page's `localStorage`.
 - **Nothing extra inside a card.** Cards become images. Tables, hidden text and controls belong in the toolbar.
 - **Use the shared pieces**: `PES.createCard(id, label)`, `PES.ui`, `PES.addShareToolbar` and `PES.labelled`. They carry the accessibility work. New charts must pass `describe` and `numbers`.
+- **Posters** (`src/pes/posters.js`) join a card through `PES.pairWithPoster`. They are drawn on a canvas 1080 units wide. Keep text at 34 units or more, which is 12px when the image fills a phone. Give each one `altText`, `numbers` and a headline: one line of good news, worked out in `stats.js`, that is still true if the image is seen a year later. To change one that is on the page, use `card.poster.swap`, which redraws the same canvas and keeps the words and numbers in step.
+- **Results pages have two layouts.** Bento (`src/bento.js`) is made of HTML boxes. Crowd (`src/pes/picture.js`), for the event and for My run, is a poster whose boxes are placed by `src/pes/arrange.js`. Both draw the same histogram (`PES.crowdFigure` puts it in a box) and must give the same numbers. New installs start on Crowd, and `src/background.js` keeps people from 2.2.0 or earlier on Bento: never raise that version. A box says how much height it needs at a given width and draws itself wherever it is put. Never place one by hand. Look at any change with about 24, 300 and 1,250 finishers, at every size.
+- **Distances** (`src/pes/distances.js`) need a source, and are rounded down so they never claim too much.
 - **Every bug fix adds a test and an entry in [docs/lessons.md](docs/lessons.md).**
 
 ## Before merging a visible change
@@ -37,6 +41,8 @@ Serve the repo root and open the harness. It uses invented data and stubs the `c
 ```bash
 python3 -m http.server 8765 --bind 127.0.0.1
 ```
+
+Each card's poster sits beside it in a window 1344px or wider, and below it otherwise. Add `&site=www.parkrun.ie` to see another country's distances.
 
 - `/test/harness.html?fixture=big`: results infographic and Find me
 - `/test/harness.html?fixture=history&path=/testville/results/eventhistory/`: event history

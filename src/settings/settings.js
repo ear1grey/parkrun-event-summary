@@ -97,7 +97,7 @@
     } else {
       const here = await eventInActiveTab();
       $('home-here-wrap').hidden = !here;
-      $('home-label').textContent = `${here ? 'Or type' : 'Type'} its name (outside the UK, paste its address)`;
+      $('home-label').textContent = `${here ? 'Or type' : 'Type'} the name (outside the UK, paste the address)`;
       if (here) {
         $('home-here').textContent = `Make ${here.name || here.slug} my home parkrun`;
         $('home-here').onclick = async () => {

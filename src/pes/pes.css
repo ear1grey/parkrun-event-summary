@@ -24,6 +24,61 @@
     margin: 0;
 }
 
+/* A card showing a poster: the picture is the whole card, edge to edge. */
+.pes-card.pes-poster {
+    width: 100%;
+    min-width: 0;
+    max-width: 560px;
+    margin-inline: auto;
+    padding: 0;
+    overflow: hidden;
+}
+
+/* The results picture at Page width, where there is room for its wide shape. */
+.pes-card.pes-poster-wide {
+    max-width: none;
+}
+
+.pes-poster-figure {
+    width: 100%;
+    margin: 0;
+    padding: 0;
+}
+
+.pes-poster-figure canvas {
+    display: block;
+    width: 100%;
+    height: auto;
+}
+
+/* A card and its poster. One above the other, until the window has room for
+   both; then they spread past the page's own 1100px column into the blank space
+   either side of it. 64px keeps clear of a scroll bar and the page's edges. */
+.pes-pane {
+    min-width: 0;
+}
+
+.pes-pane-poster {
+    max-width: 560px;
+    margin: 18px auto 0;
+}
+
+@media (min-width: 1344px) {
+    .pes-pair:not(.pes-pair-alone) {
+        --pes-pair-width: min(1560px, 100vw - 64px);
+        display: grid;
+        grid-template-columns: minmax(0, 1fr) 440px;
+        gap: 20px;
+        align-items: start;
+        width: var(--pes-pair-width);
+        margin-inline: calc((100% - var(--pes-pair-width)) / 2);
+    }
+
+    .pes-pair > .pes-pane-poster {
+        margin-top: 0;
+    }
+}
+
 /* Read out, not shown. Never use it inside a card that is copied as an image:
    html2canvas would draw it. */
 .pes-sr {
@@ -163,6 +218,29 @@
     white-space: nowrap;
 }
 
+/* A slider across the whole toolbar, under its name and where it has got to. */
+.pes-slider {
+    flex: 1 1 100%;
+    flex-wrap: wrap;
+    justify-content: space-between;
+    padding-bottom: 4px;
+}
+
+.pes-slider input {
+    order: 1;
+    flex: 1 0 100%;
+    min-width: 0;
+    height: 24px;
+    margin: 0;
+    accent-color: #2B234E;
+    cursor: pointer;
+}
+
+.pes-slider-where {
+    font-weight: 500;
+    font-variant-numeric: tabular-nums;
+}
+
 .pes-button + .pes-field {
     margin-left: 6px;
 }
@@ -240,6 +318,28 @@
 .pes-numbers th[scope="row"] {
     text-align: left;
     font-weight: 600;
+}
+
+.pes-numbers .pes-go {
+    min-height: 24px;
+    padding: 0;
+    border: 0;
+    background: none;
+    color: inherit;
+    font: inherit;
+    text-decoration: underline;
+    cursor: pointer;
+}
+
+/* The row of parkrun's own table that a record leads to. */
+tr.pes-found > td {
+    background-color: #FFE7BF !important;
+    color: #1E1838 !important;
+}
+
+tr.pes-found {
+    outline: 3px solid #1E1838;
+    outline-offset: -3px;
 }
 
 .pes-toggle {

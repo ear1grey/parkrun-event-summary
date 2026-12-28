@@ -7,7 +7,7 @@ import { JSDOM } from 'jsdom';
 
 const root = join(dirname(fileURLToPath(import.meta.url)), '..');
 
-export const CORE = ['src/lib/results-page.js', 'src/pes/core.js', 'src/pes/extract.js', 'src/pes/stats.js', 'src/pes/text.js'];
+export const CORE = ['src/lib/results-page.js', 'src/pes/core.js', 'src/pes/distances.js', 'src/pes/extract.js', 'src/pes/stats.js', 'src/pes/text.js'];
 
 export function load(fixture, url, scripts = CORE) {
   const html = fixture ? readFileSync(join(root, 'test/fixtures', fixture), 'utf8') : '<!DOCTYPE html><html><body></body></html>';
@@ -23,6 +23,17 @@ const manifest = JSON.parse(read('manifest.json'));
 const isLibrary = (path) => /chart\.js|labels\.js|html2canvas/.test(path) && path.startsWith('src/lib/');
 export const PAGE_SCRIPTS = manifest.content_scripts[0].js.filter((p) => !isLibrary(p));
 export const ROSTER_SCRIPTS = manifest.content_scripts[1].js.filter((p) => !isLibrary(p));
+
+// Sets the page's clock, for cards that depend on today's date. Month is 1 to 12.
+export function setToday(w, year, month, day) {
+  const Real = w.Date;
+  w.Date = class extends Real {
+    constructor(...args) {
+      if (args.length) super(...args);
+      else super(year, month - 1, day, 12);
+    }
+  };
+}
 
 // An in-memory chrome.* with just what the extension calls.
 export function stubChrome(store = {}) {
@@ -46,10 +57,35 @@ export function stubChrome(store = {}) {
 
 // jsdom has no canvas, so charts are created but never drawn.
 class ChartStub {
+  constructor(canvas, config) { this.config = config; }
+
   destroy() { this.destroyed = true; }
 }
 ChartStub.Tooltip = { positioners: {} };
 ChartStub.getChart = () => undefined;
+
+// Posters do draw, onto a canvas that records what was written on it: each
+// canvas lists its words as canvas.written = [{ text, size }].
+export function stubCanvas(w) {
+  const proto = w.HTMLCanvasElement.prototype;
+  proto.getContext = function getContext() {
+    const canvas = this;
+    canvas.written = [];
+    canvas.arcs = [];
+    const size = () => Number(/([\d.]+)px/.exec(ctx.font)?.[1] ?? 10);
+    const ctx = {
+      font: '',
+      measureText: (text) => ({ width: String(text).length * size() * 0.52 }),
+      fillText: (text) => canvas.written.push({ text: String(text), size: size() }),
+      createLinearGradient: () => ({ addColorStop() {} }),
+    };
+    ctx.arc = (x, y) => canvas.arcs.push([x, y]);
+    for (const name of ['beginPath', 'closePath', 'moveTo', 'lineTo', 'bezierCurveTo', 'roundRect', 'fill', 'stroke',
+      'fillRect', 'clearRect', 'drawImage', 'setLineDash', 'clip', 'save', 'restore', 'translate', 'scale']) ctx[name] = () => {};
+    return ctx;
+  };
+  proto.toBlob = function toBlob(done) { done(new w.Blob([JSON.stringify({ width: this.width, height: this.height })])); };
+}
 
 // Like load(), but runs the page's real entry point: fixture in, finished cards out.
 // `before(window)` runs ahead of the extension's scripts.
@@ -58,6 +94,7 @@ export async function openPage(fixture, url, { scripts = PAGE_SCRIPTS, store = {
   const w = dom.window;
   w.chrome = stubChrome(store);
   w.Chart = ChartStub;
+  stubCanvas(w);
   w.Element.prototype.scrollIntoView = () => {};
   w.HTMLElement.prototype.scrollIntoView = () => {};
   before?.(w);
